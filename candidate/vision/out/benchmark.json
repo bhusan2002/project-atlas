@@ -1,0 +1,15 @@
+{
+  "frames": 300,
+  "resolution": [
+    640,
+    480
+  ],
+  "work_width": 320,
+  "avg_latency_ms": 1.04,
+  "p95_latency_ms": 1.17,
+  "max_latency_ms": 1.8,
+  "sustained_fps": 956.9,
+  "fps_from_p95": 853.2,
+  "tracking_ratio": 1.0,
+  "vlm_keyframes_during_run": true
+}

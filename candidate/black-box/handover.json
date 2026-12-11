@@ -1,0 +1,171 @@
+{
+  "schema": "atlas-black-box/1",
+  "workcell": "ATLAS-6R Cell 04",
+  "updatedBy": "Aayush Verma (Shift Gamma)",
+  "updatedAt": "2026-12-11",
+  "howToUse": "Read 'currentState' first, then 'verifiedFacts' (trust these), then 'debunkedClaims' (do NOT repeat these). Query with: python candidate/black-box/blackbox.py summary | facts | claims | search <word> | note <text>. Every entry cites a shift record (REC-xx / MC-412) and/or a source file:line that was checked.",
+  "currentState": {
+    "controller": "candidate/controller/mission_controller.py (Python, candidate/atlas.config.json mode=command). The JS file candidate/controller/missionController.js is NOT used.",
+    "planner": "candidate/strategies/path_planner.py: Lazy-PRM in joint space, cost = exact simulator move time (trapezoidal profile + 0.15 s overhead).",
+    "level1": "PASS on all 5 public scenarios + custom candidate/experiments/custom_gantry_maze.json (seeds 1, 7, 42). Deterministic.",
+    "level2Benchmark": "12/12 pass on 6 scenarios. avgSimTime 5.4305 s -> 4.5327 s (-16.5%), avgJoint 9.446 -> 8.902 rad (-5.8%), avgPath 1.823 -> 1.722 m (-5.6%). See candidate/notes/level-02-answers.md.",
+    "slipRecovery": "IMPLEMENTED: closeGripper() result + inspectGripper().holdingObjectId checked; on GRIPPER_SLIP_FAULT -> openGripper() -> closeGripper() retry (max 4).",
+    "sensorNoise": "HANDLED: once held, getObjectPose returns the true pose, so the controller measures the real TCP->module offset and subtracts it at release (dXY = 0.0 mm in soak_test_fault)."
+  },
+  "verifiedFacts": [
+    {
+      "id": "F01",
+      "fact": "Tool offset dTool = 0.14 m from wrist centre to TCP.",
+      "status": "verified",
+      "sources": ["01_shift_alpha_log.md", "packages/robot-model/index.js:34"]
+    },
+    {
+      "id": "F02",
+      "fact": "Energy module EM-01 is 0.07 x 0.07 x 0.08 m. While held, its OBB is swept in every collision check (vs obstacles, platforms, floor, workspace, robot base/upper arm). Grasping at the module centre means the box bottom hangs 0.04 m below the TCP.",
+      "status": "verified",
+      "sources": ["01_shift_alpha_log.md", "packages/collision-engine/index.js:410 (buildCarriedObjectOBB)", "packages/collision-engine/index.js:558"]
+    },
+    {
+      "id": "F03",
+      "fact": "Releasing with the module centre more than 45 mm above its resting height triggers UNSAFE_DROP_HEIGHT and counts a constraint violation. Controller releases 6 mm above the surface.",
+      "status": "verified",
+      "sources": ["01_shift_alpha_log.md", "packages/simulation-engine/index.js:1015"]
+    },
+    {
+      "id": "F04",
+      "fact": "speedScale valid range is [0.05, 1.0]. 1.0 is legal and is the fastest allowed; only values above 1.0 are rejected with SPEED_LIMIT_EXCEEDED.",
+      "status": "verified",
+      "sources": ["packages/robot-model/index.js:110-115 (timing.maxSpeedScale = 1.0)", "packages/simulation-engine/index.js:552-562", "02_experiment_speed_cap.json (REC-02 error message itself says [0.05, 1])"]
+    },
+    {
+      "id": "F05",
+      "fact": "Grasp envelope: TCP within 32 mm XY and 28 mm Z of the module centre, approach vector within ~20 deg of straight down (cos >= 0.94). Gripper open/close takes 0.35 s each.",
+      "status": "verified",
+      "sources": ["04_maintenance_change_order.txt (MC-412)", "packages/robot-model/index.js:97-100", "packages/simulation-engine/index.js:849-890"]
+    },
+    {
+      "id": "F06",
+      "fact": "solveIK returns all valid analytic branches sorted by weighted joint-space distance to the seed. Through the tools API (tools.solveIK / AtlasClient.solve_ik) the seed defaults to the CURRENT joints, not home.",
+      "status": "verified",
+      "sources": ["03_experiment_ik_flip.md (REC-03)", "packages/kinematics/index.js:342, 376-394, 537", "packages/robot-tools/index.js:59-60"]
+    },
+    {
+      "id": "F07",
+      "fact": "Central partition upgraded to 0.42 m tall (box size z = 0.42 in obstacle_barrier and soak_test_fault).",
+      "status": "verified",
+      "sources": ["04_maintenance_change_order.txt (MC-412 item 1)", "scenarios/public/obstacle_barrier.json", "scenarios/public/soak_test_fault.json"]
+    },
+    {
+      "id": "F08",
+      "fact": "Processing Station B shifted +40 mm in Y (0.34 -> 0.38) in soak_test_fault. Controller reads the destination from scanEnvironment(), nothing hard-coded.",
+      "status": "verified",
+      "sources": ["04_maintenance_change_order.txt (MC-412 item 2)", "scenarios/public/soak_test_fault.json"]
+    },
+    {
+      "id": "F09",
+      "fact": "Sensor noise is ONE fixed, seeded offset per object (disk of radius maxPositionError in XY, tiny Z, plus yaw error). It is applied only to UNHELD objects; a held object reports its true pose.",
+      "status": "verified",
+      "sources": ["packages/simulation-engine/index.js:177-190", "packages/simulation-engine/index.js:391-397"]
+    },
+    {
+      "id": "F10",
+      "fact": "GRIPPER_SLIP_FAULT is deterministic fault injection on the first grasp attempt(s) (gripperSlipAttempts = 1). It is not an IK error; open + re-close succeeds.",
+      "status": "verified",
+      "sources": ["06_raw_fault_trace.json (REC-06: dXY = 9.4 mm, retry OK)", "packages/simulation-engine/index.js:916-935"]
+    },
+    {
+      "id": "F11",
+      "fact": "Move time = synchronized trapezoidal profile of the slowest joint (vmax/amax per joint) + 0.15 s dispatch/settle overhead per move command. Every waypoint is a full stop, so fewer waypoints = faster.",
+      "status": "verified",
+      "sources": ["packages/robot-model/index.js:110-115, 160-185 (computeJointMoveDuration)"]
+    },
+    {
+      "id": "F12",
+      "fact": "UNHELD objects are NOT collision bodies; platforms are solids trimmed 4 mm below their top so a resting module does not count as touching. So the final pick approach must be kept vertical by the controller - the collision checker will not stop jaws sweeping through a module.",
+      "status": "verified",
+      "sources": ["packages/collision-engine/index.js:446-475"]
+    },
+    {
+      "id": "F13",
+      "fact": "efficiency_corridor (new in Level 2): lower_baffle top at z = 0.28 between the stations AND an overhead_duct at z 0.62-0.74 above it - so neither 'always fly high' nor 'always fly low' is safe; routes must be planned.",
+      "status": "verified",
+      "sources": ["scenarios/public/efficiency_corridor.json"]
+    }
+  ],
+  "debunkedClaims": [
+    {
+      "id": "C01",
+      "claim": "baffle_main top is 0.28 m, so lifting TCP to z = 0.36 m is always enough to fly over any central barrier.",
+      "origin": "01_shift_alpha_log.md (Shift Alpha, R. Patel)",
+      "status": "outdated",
+      "truth": "MC-412 replaced it with a 0.42 m barrier. With the module hanging 0.04 m below the TCP, z = 0.36 would drive the box into the wall. 'Always' is also false: efficiency_corridor adds an overhead duct. Never use a fixed fly-over height; plan with swept collision checks.",
+      "sources": ["04_maintenance_change_order.txt (MC-412 item 1)", "scenarios/public/soak_test_fault.json", "scenarios/public/efficiency_corridor.json"]
+    },
+    {
+      "id": "C02",
+      "claim": "Safe maximum speedScale is 0.80 - do not exceed 0.80 or the engine rejects commands.",
+      "origin": "02_experiment_speed_cap.json (REC-02, verifiedAgainstSource=false) and repeated in 05_shift_beta_contradiction.md",
+      "status": "false",
+      "truth": "Contradicted by source: maxSpeedScale = 1.0. Only 1.2 was tested; the rejection message itself says 'must be within [0.05, 1]'. Controller runs at 1.0 with zero violations.",
+      "sources": ["packages/robot-model/index.js:110-115", "packages/simulation-engine/index.js:552-562"]
+    },
+    {
+      "id": "C03",
+      "claim": "closeGripper() failed because of an IK inaccuracy / object outside the grasp envelope, so packages/kinematics/index.js must be rewritten.",
+      "origin": "05_shift_beta_contradiction.md (Shift Beta, M. Chen)",
+      "status": "false (misdiagnosis)",
+      "truth": "REC-06 raw trace shows code GRIPPER_SLIP_FAULT on attempt #1 with dXY = 9.4 mm (inside 32 mm), and the retry succeeded. Fix belongs in the controller (open + retry), and packages/ is protected and must not be modified.",
+      "sources": ["06_raw_fault_trace.json (REC-06)", "packages/simulation-engine/index.js:916-935"]
+    },
+    {
+      "id": "C04",
+      "claim": "Slip-fault recovery is NOT YET IMPLEMENTED in candidate/controller/missionController.js.",
+      "origin": "04_maintenance_change_order.txt (MC-412 item 3) and 07_open_questions.md (REC-07 Q1)",
+      "status": "outdated",
+      "truth": "Implemented and validated in candidate/controller/mission_controller.py (the active Python controller). The JS file is unused.",
+      "sources": ["candidate/controller/mission_controller.py (Mission.pick)", "assessment/results.json (soak_test_fault PASS)"]
+    },
+    {
+      "id": "C05",
+      "claim": "Bounded sensor uncertainty maxPositionError <= 0.012 m.",
+      "origin": "04_maintenance_change_order.txt (MC-412 item 2)",
+      "status": "contradicted (minor)",
+      "truth": "The shipped scenario uses maxPositionError = 0.010 m (and maxYawError 0.08 rad). Either value is inside the 32 mm grasp radius, and the held-pose calibration removes the bias regardless.",
+      "sources": ["scenarios/public/soak_test_fault.json"]
+    },
+    {
+      "id": "C06",
+      "claim": "solveIK defaults to ROBOT_MODEL.homeJoints when no seedJoints are given.",
+      "origin": "03_experiment_ik_flip.md (REC-03)",
+      "status": "partially incorrect",
+      "truth": "True only for the raw packages/kinematics solveIK. The tools API wraps it and defaults the seed to the current joints. REC-03's main advice (seed with the previous joints to avoid wrist flips) is still correct and is followed by the planner.",
+      "sources": ["packages/robot-tools/index.js:59-60", "packages/kinematics/index.js:376-394"]
+    },
+    {
+      "id": "C07",
+      "claim": "With a 10 mm sensor offset, placing the TCP at destination.position is fine because 10 mm <= 25 mm tolerance.",
+      "origin": "07_open_questions.md (REC-07 Q2)",
+      "status": "superseded",
+      "truth": "It would pass, but it carries the whole sensor bias into the placement. The controller now measures the true offset after grasp and cancels it (dXY 0.0 mm vs ~2-10 mm).",
+      "sources": ["packages/simulation-engine/index.js:391-397", "candidate/controller/mission_controller.py (Mission.place)"]
+    }
+  ],
+  "openQuestionsAnswered": [
+    {"ref": "REC-07 Q1", "answer": "Yes - detected and retried (see C04)."},
+    {"ref": "REC-07 Q2", "answer": "Yes, and better: offset is cancelled (see C07)."},
+    {"ref": "REC-07 Q3", "answer": "Handled: custom_gantry_maze.json combines raised obstacles, swapped/shifted stations, sensor noise and first-attempt slip; passes on seeds 1, 7, 42."}
+  ],
+  "filesThatMatter": {
+    "edit": ["candidate/controller/mission_controller.py", "candidate/strategies/path_planner.py", "candidate/atlas.config.json", "candidate/experiments/*.json"],
+    "readOnlyReference": ["packages/robot-model/index.js (limits, timing)", "packages/simulation-engine/index.js (grasp, release, noise, faults)", "packages/collision-engine/index.js (swept checks, carried OBB)", "packages/kinematics/index.js (IK branches)", "docs/API_AND_ROBOT.md"],
+    "doNotModify": ["packages/", "scenarios/public/"]
+  },
+  "nextActions": [
+    "Before any change: npm run validate -- --level 2 and npm run benchmark ... --compare-baseline; keep 100% pass.",
+    "Never hard-code heights or waypoints - use the planner with swept collision checks (C01).",
+    "Keep speedScale at 1.0 (C02); keep the vertical final pick approach (F12).",
+    "Possible next optimisation: blend waypoints / sample more vias near obstacles to cut obstacle_inner_block (10 commands).",
+    "If a new failure appears, read getExecutionLogs() raw codes before blaming IK (C03)."
+  ],
+  "notes": []
+}

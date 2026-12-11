@@ -1,0 +1,90 @@
+{
+  "frames": 239,
+  "avg_latency_ms": 1.58,
+  "p95_latency_ms": 2.23,
+  "processing_fps": 634.9,
+  "wall_s": 7.83,
+  "grounding_calls": [
+    {
+      "frame_idx": 0,
+      "reason": "startup",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 624.5,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 28,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 539.8,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 60,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 428.6,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 95,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 655.5,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 128,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 373.1,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 159,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 490.6,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 190,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 1000.3,
+      "backend": "openai"
+    },
+    {
+      "frame_idx": 221,
+      "reason": "acquire",
+      "found": false,
+      "bbox_norm": null,
+      "confidence": 0.0,
+      "error": "HTTPError: HTTP Error 401: Unauthorized",
+      "latency_ms": 402.5,
+      "backend": "openai"
+    }
+  ],
+  "backend": "openai model=gpt-4o-mini url=https://api.openai.com/v1"
+}
