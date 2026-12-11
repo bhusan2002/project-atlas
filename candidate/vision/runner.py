@@ -120,6 +120,7 @@ def run_pipeline(
     out_dir: Path = THIS_DIR / "out",
     show: bool = False,
     max_frames: int = 0,
+    max_dim: int = 960,
 ) -> dict:
     if not video and not live:
         raise ValueError("Specify either --video <file> or --live <camera|frame_dir|stream>.")
@@ -136,10 +137,22 @@ def run_pipeline(
     status_counts: dict[str, int] = {}
 
     try:
+        if show:
+            cv2.namedWindow("ATLAS Level 3 Vision", cv2.WINDOW_NORMAL)
+
         with tracks_path.open("w", encoding="utf-8") as f_out:
             for idx, (frame, ts_ms, source_fps) in enumerate(frame_iter):
                 if max_frames > 0 and idx >= max_frames:
                     break
+                if max_dim > 0:
+                    fh, fw = frame.shape[:2]
+                    if max(fh, fw) > max_dim:
+                        scale = max_dim / float(max(fh, fw))
+                        frame = cv2.resize(
+                            frame,
+                            (max(1, int(round(fw * scale))), max(1, int(round(fh * scale)))),
+                            interpolation=cv2.INTER_AREA,
+                        )
                 res = pipeline.process_frame(frame, ts_ms, prompt)
                 rec = res["record"]
                 mask = res["mask"]
@@ -193,6 +206,7 @@ def main() -> None:
     parser.add_argument("--out-dir", default=str(THIS_DIR / "out"), help="Output directory")
     parser.add_argument("--show", action="store_true", help="Display live annotated preview window")
     parser.add_argument("--max-frames", type=int, default=0, help="Optional frame limit (0 = unlimited)")
+    parser.add_argument("--max-dim", type=int, default=960, help="Downscale frames whose max(W,H) exceeds this (0 = off)")
     args = parser.parse_args()
 
     summary = run_pipeline(
@@ -202,9 +216,11 @@ def main() -> None:
         out_dir=Path(args.out_dir),
         show=args.show,
         max_frames=args.max_frames,
+        max_dim=args.max_dim,
     )
     print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
     main()
+
