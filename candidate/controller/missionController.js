@@ -1,6 +1,8 @@
 /** PROJECT ATLAS — Level 1 dynamic, collision-checked mission controller. */
 
-const SPEED = 0.72;
+// MC-412/REC-02 source verification shows 1.0 is the permitted cap.  Planning
+// still performs the same swept collision checks before every faster move.
+const SPEED = 1.0;
 const MARGIN = 0.14;
 
 function fail(message, result = null) {
@@ -129,8 +131,13 @@ export async function runMission(tools, context = {}) {
   const objectYaw = object.yaw || 0;
   const pick = [...object.position];
   const pickApproach = [pick[0], pick[1], Math.min(env.workspace.zMax - 0.1, pick[2] + 0.24)];
-  planAndMove(tools, [[pickApproach]], objectYaw);
-  const descend = tools.moveToPose(pose(pick, objectYaw), { mode: 'linear', speedScale: 0.45 });
+  const currentTcp = tools.getEndEffectorPose().data.position;
+  planAndMove(
+    tools,
+    [[pickApproach], ...transferCandidates(env, currentTcp, pickApproach)],
+    objectYaw
+  );
+  const descend = tools.moveToPose(pose(pick, objectYaw), { mode: 'linear', speedScale: 0.75 });
   if (!descend.ok) fail('Pick descent failed', descend);
 
   let grasp = tools.closeGripper();
@@ -145,11 +152,11 @@ export async function runMission(tools, context = {}) {
   const destination = [...env.destination.position];
   const lift = [pick[0], pick[1], Math.max(pickApproach[2], 0.36)];
   const destinationApproach = [destination[0], destination[1], Math.max(destination[2] + 0.24, 0.32)];
-  const liftMove = tools.moveToPose(pose(lift, objectYaw), { mode: 'linear', speedScale: 0.45 });
+  const liftMove = tools.moveToPose(pose(lift, objectYaw), { mode: 'linear', speedScale: 0.75 });
   if (!liftMove.ok) fail('Lift after grasp failed', liftMove);
 
   planAndMove(tools, transferCandidates(env, lift, destinationApproach), objectYaw);
-  const placeMove = tools.moveToPose(pose(destination, objectYaw), { mode: 'linear', speedScale: 0.35 });
+  const placeMove = tools.moveToPose(pose(destination, objectYaw), { mode: 'linear', speedScale: 0.65 });
   if (!placeMove.ok) fail('Placement descent failed', placeMove);
   const release = tools.openGripper();
   if (!release.ok) fail('Safe release failed', release);
