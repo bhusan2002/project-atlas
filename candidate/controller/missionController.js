@@ -10,7 +10,7 @@
  * @param {ReturnType<import('../../packages/robot-tools/index.js').createRobotTools>} tools
  * @param {{ scenarioId?: string, seed?: number }} [context]
  */
-import { SPEED, executeJoints, planPoseMoveWithMargins, safeMove, squareGraspYaw } from '../strategies/motion.js';
+import { SPEED, executeJoints, planPoseMoveWithMargins, safeMove, squareGraspYaw, wrapPi } from '../strategies/motion.js';
 import { graspWithRetry, measureGraspOffset, placementTcpTarget, predictPlacement } from '../strategies/grasp.js';
 import { planRoute } from '../strategies/routePlanner.js';
 
@@ -18,6 +18,12 @@ const HOVER_CLEARANCE = 0.10;  // m above grasp/release height for approach & li
 const RELEASE_GAP = 0.008;     // m the module's bottom is held above the platform when released
 const MAX_GRASP_ATTEMPTS = 3;  // bounded retries for transient gripper faults
 const MAX_SAFE_DROP = 0.030;   // m — refuse to release above this (simulator hard limit is 0.045)
+
+/** Angle of a point around the robot base axis (rad). */
+const baseAngle = (p) => Math.atan2(p[1], p[0]);
+
+/** Rotate a world vector about +Z by `a` radians (z unchanged). */
+const rotateZ = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
 
 export async function runMission(tools, context = {}) {
   const log = [];
@@ -43,14 +49,34 @@ export async function runMission(tools, context = {}) {
    * never arrives at the hover point in a configuration that cannot go down.
    * Every segment was swept-checked (all links + any held module) during planning.
    */
-  const followRoute = (label, hoverTcp, finalTcp, carriedBelowTcp) => {
-    const route = planRoute(tools, { goalTcp: hoverTcp, finalTcp, yaw, obstacles: env.obstacles, workspace: env.workspace, carriedBelowTcp });
+  const planLeg = (hoverTcp, finalTcp, carriedBelowTcp, yawAt = null, startsInContact = false) =>
+    planRoute(tools, {
+      goalTcp: hoverTcp, finalTcp, startsInContact, yaw, yawAt,
+      obstacles: env.obstacles, workspace: env.workspace, carriedBelowTcp,
+      speeds: { transfer: SPEED.transfer, final: SPEED.approach }, // H4 time estimate uses the real execution speeds
+    });
+
+  const executeLeg = (label, route) => {
     if (!route.ok) throw new Error(`[${label}] ${route.reason} (verified ${route.evaluated})`);
     note(`${label} route: ${route.label} | verified at margin=${(route.margin * 1000).toFixed(0)}mm (descent ${(route.finalMargin * 1000).toFixed(0)}mm) | rank ${route.rank}/${route.ranked} (verified ${route.evaluated}) | obstacles in sweep: [${route.relevantObstacles.join(', ')}]`);
     tools.setPlannedPath([tools.getEndEffectorPose().data.position, ...route.waypoints]);
     const last = route.joints.length - 1;
     route.joints.forEach((q, k) => executeJoints(tools, q, k === last ? SPEED.approach : SPEED.transfer));
     return route;
+  };
+
+  const followRoute = (label, hoverTcp, finalTcp, carriedBelowTcp, yawAt = null) =>
+    executeLeg(label, planLeg(hoverTcp, finalTcp, carriedBelowTcp, yawAt));
+
+  /** Actual joint travel of a verified route, starting from the current configuration. */
+  const routeTravel = (route) => {
+    let prev = tools.getJointPositions().data;
+    let total = 0;
+    for (const q of route.joints) {
+      for (let i = 0; i < 6; i++) total += Math.abs(q[i] - prev[i]);
+      prev = q;
+    }
+    return total;
   };
 
   // 2-3. APPROACH + DESCEND — route to above the module, then slowly down to grasp height
@@ -71,18 +97,49 @@ export async function runMission(tools, context = {}) {
   const offset = measureGraspOffset(tools, target.id);
   note(`grasp offset (module - TCP) = [${offset.map((v) => (v * 1000).toFixed(1)).join(', ')}] mm`);
 
-  // Release target for the TCP, shifted so the MODULE centre lands on the destination centre.
-  const place = placementTcpTarget(dest, offset, RELEASE_GAP);
-  const placeHover = [place[0], place[1], place[2] + HOVER_CLEARANCE];
+  const tcpGrasp = tools.getEndEffectorPose().data.position;
+  const theta0 = baseAngle(tcpGrasp);
+  const carriedBelowTcp = target.size[2] / 2 - offset[2];
 
-  // 6. LIFT — straight up with the module (carried box is now part of every collision check).
-  const tcpNow = tools.getEndEffectorPose().data.position;
-  safeMove(tools, [tcpNow[0], tcpNow[1], tcpNow[2] + HOVER_CLEARANCE], yaw, { speedScale: SPEED.approach, label: 'lift' });
-
-  // 7. CARRY — obstacle-aware corridor route (planned with the carried module attached),
-  //    then executed waypoint by waypoint. Every segment was swept-checked during planning.
-  // 8. LOWER — the last segment of the carry route: slowly down to release height.
-  const carryRoute = followRoute('carry', placeHover, place, target.size[2] / 2 - offset[2]);
+  // 6-8. LIFT + CARRY + LOWER — two yaw strategies are planned (planning has no side effects) and the
+  // verified route with the smaller actual joint travel is executed:
+  //   'fixed'  — gripper holds its world yaw (J6 counter-rotates as J1 turns).
+  //   'follow' — H2: gripper yaw tracks the base angle, removing that J6 counter-rotation. The
+  //              module is rigidly held, so its TCP offset rotates by the same angle; the release
+  //              target uses the ROTATED offset (iterated: the target's angle depends on it).
+  // Benchmarks showed 'follow' wins on direct/inside routes but loses on some outside routes,
+  // so the choice is made per mission from the verified routes, not assumed.
+  const yawFollow = (p) => wrapPi(yaw + wrapPi(baseAngle(p) - theta0));
+  const placeFor = (rotates) => {
+    let p = placementTcpTarget(dest, offset, RELEASE_GAP);
+    if (rotates) {
+      for (let i = 0; i < 4; i++) p = placementTcpTarget(dest, rotateZ(offset, wrapPi(baseAngle(p) - theta0)), RELEASE_GAP);
+    }
+    return p;
+  };
+  // H3 — the lift is folded into the carry route: the route starts at grasp height, and only the
+  // lift-off portion of its first segment uses the small near-contact margin (planner handles it).
+  // Fallback: if no route exists from grasp height, do the old separate verified lift and re-plan.
+  const planCarryOptions = (startsInContact) => [
+    { mode: 'fixed', yawAt: null, place: placeFor(false) },
+    { mode: 'follow', yawAt: yawFollow, place: placeFor(true) },
+  ].map((o) => {
+    const hover = [o.place[0], o.place[1], o.place[2] + HOVER_CLEARANCE];
+    const route = planLeg(hover, o.place, carriedBelowTcp, o.yawAt, startsInContact);
+    return { ...o, hover, route, travel: route.ok ? routeTravel(route) : Infinity };
+  });
+  let options = planCarryOptions(true);
+  if (options.every((o) => !o.route.ok)) {
+    note('no carry route from grasp height; falling back to a separate verified lift');
+    safeMove(tools, [tcpGrasp[0], tcpGrasp[1], tcpGrasp[2] + HOVER_CLEARANCE], yaw, { speedScale: SPEED.approach, label: 'lift' });
+    options = planCarryOptions(false);
+  }
+  const chosen = options.reduce((best, o) => (o.travel < best.travel ? o : best)); // tie -> 'fixed'
+  note(`carry yaw strategy: ${chosen.mode} (joint travel fixed=${options[0].travel.toFixed(3)} follow=${options[1].travel.toFixed(3)} rad)`);
+  const carryRoute = executeLeg('carry', chosen.route);
+  const place = chosen.place;
+  const placeHover = chosen.hover;
+  const placeYaw = chosen.yawAt ? chosen.yawAt(place) : yaw;
   note('at release pose');
 
   // 9. VERIFY — predict the result from the live held pose BEFORE letting go.
@@ -102,7 +159,7 @@ export async function runMission(tools, context = {}) {
 
   // 11. RETREAT — best-effort: back up clear of the module. Not required for mission success,
   //     so if no verified path exists the robot simply stays where it is (never an unsafe move).
-  const retreatPlan = planPoseMoveWithMargins(tools, tools.getJointPositions().data, placeHover, yaw);
+  const retreatPlan = planPoseMoveWithMargins(tools, tools.getJointPositions().data, placeHover, placeYaw);
   if (retreatPlan.ok) executeJoints(tools, retreatPlan.joints, SPEED.approach);
   else note(`retreat skipped (no verified path: ${retreatPlan.reason})`);
 

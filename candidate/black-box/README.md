@@ -1,5 +1,17 @@
-# Engineering Black Box (Level 2 Workspace)
+# Engineering Black Box (Level 2)
 
-This directory is reserved for **Level 2 — The Black Box & Efficiency Challenge**.
+Persistent shift handover for ATLAS-6R. **Start with `handover.md`.**
 
-Once Level 2 unlocks (after passing `npm run validate -- --level 1`), open `assessment/level-02/TASK.md` and inspect `assessment/level-02/shift-records/`. Save your structured handover (`handover.json`, `handover.md`, Python lookup script, `store.js`, SQLite, etc.) in this folder.
+| File | Purpose |
+|---|---|
+| `data.json` | Source of truth: one entry per claim (`verified`, `outdated`, `false`, `changed`, `open`, `next_action`) with evidence and citations (shift records such as MC-412 / REC-02 / REC-06, or `packages/` source files). |
+| `store.js` | API: `saveEntry`, `listEntries`, `queryEntries`, `exportHandover`. Works in Node (reads/writes `data.json`) and in the dashboard (via `/api/black-box`). |
+| `handover.md` | Human/AI-readable handover generated from `data.json`. |
+| `cli.js` | Lookups from the terminal. |
+
+```bash
+node candidate/black-box/cli.js handover          # full handover
+node candidate/black-box/cli.js list false        # debunked claims and corrections
+node candidate/black-box/cli.js query speedScale  # search by text, record ID or file
+node candidate/black-box/cli.js export            # regenerate handover.md after edits
+```

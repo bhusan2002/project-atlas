@@ -36,7 +36,14 @@ import { DEFAULT_MARGINS, checkSegment, fromCylindrical, toCylindrical } from '.
 const DERIVED_CLEARANCE_R = 0.075; // m: carried-box half-diagonal (~0.05) + gripper radius-ish buffer
 const DERIVED_CLEARANCE_Z = 0.045; // m: extra height above an obstacle top for the carried module
 const DEFAULT_BRANCHES_PER_WAYPOINT = 2; // IK branches explored per waypoint during verification
-const FINAL_SEGMENT_MARGIN = 0.008; // m: cap for the final hover->grasp/release descent, which must approach the platform
+const FINAL_SEGMENT_MARGIN = 0.008; // m: margin for the touch-down portion of the final descent (module ends ~12 mm above the platform solid)
+const START_SEGMENT_MARGIN = 0.003; // m: margin for the lift-off portion when a route starts at grasp height (module starts ~4 mm above the platform solid)
+const NEAR_CONTACT_FRACTION = 0.3;  // fraction of a lift-off / touch-down segment that gets the smaller near-contact margin
+
+/** Linear interpolation between two joint configurations (the simulator's joint-space motion). */
+function lerpJoints(a, b, t) {
+  return a.map((v, i) => v + (b[i] - v) * t);
+}
 const LADDER_R = [0.30, 0.38, 0.46, 0.54, 0.62, 0.70];
 const LADDER_Z_STEP = 0.08;
 
@@ -183,6 +190,30 @@ export function generateCorridorCandidates({ startTcp, goalTcp, obstacles, carri
 // Ranking & verification
 // ---------------------------------------------------------------------------
 
+/**
+ * Estimated execution time of a joint chain, mirroring the documented motion model
+ * (per joint trapezoidal/triangular profile from maxVelocity/maxAcceleration scaled by
+ * speedScale; the slowest joint sets the duration; plus the fixed per-command overhead).
+ * The final segment uses the final-descent speed when the route ends with a descent.
+ */
+function estimateChainTime(spec, chain, speeds, hasFinalDescent) {
+  let total = 0;
+  for (let k = 1; k < chain.length; k++) {
+    const s = hasFinalDescent && k === chain.length - 1 ? speeds.final : speeds.transfer;
+    let seg = 0;
+    for (let i = 0; i < 6; i++) {
+      const dq = Math.abs(chain[k][i] - chain[k - 1][i]);
+      if (dq < 1e-9) continue;
+      const v = spec.joints[i].maxVelocity * s;
+      const a = spec.joints[i].maxAcceleration * s;
+      const t = dq <= (v * v) / a ? 2 * Math.sqrt(dq / a) : dq / v + v / a;
+      seg = Math.max(seg, t);
+    }
+    total += seg + spec.timing.moveCommandOverhead;
+  }
+  return total;
+}
+
 /** Sum of absolute joint changes along a chain of configurations. */
 function chainTravel(chain) {
   let total = 0;
@@ -196,10 +227,10 @@ function chainTravel(chain) {
  * Cheap pre-pass: IK-only (no collision). Returns the nearest-branch joint chain and its
  * joint travel, or null if any waypoint is unreachable / violates joint limits.
  */
-function estimateCandidate(tools, startJoints, waypoints, yaw) {
+function estimateCandidate(tools, startJoints, waypoints, yawFor) {
   const chain = [startJoints];
   for (const p of waypoints) {
-    const ik = tools.solveIK({ position: p, yaw }, { seedJoints: chain[chain.length - 1] });
+    const ik = tools.solveIK({ position: p, yaw: yawFor(p) }, { seedJoints: chain[chain.length - 1] });
     if (!ik.ok) return null;
     chain.push(ik.data.joints);
   }
@@ -211,18 +242,41 @@ function estimateCandidate(tools, startJoints, waypoints, yaw) {
  * `branches` IK branches at each waypoint (small depth-first search).
  * @returns {{ joints: number[][], minClearance: number } | null}
  */
-function verifyCandidate(tools, startJoints, waypoints, yaw, margin, budget, finalMargin = margin, branches = DEFAULT_BRANCHES_PER_WAYPOINT) {
+function verifyCandidate(tools, startJoints, waypoints, yawFor, margin, budget, { nearEndMargin = null, nearStartMargin = null, branches = DEFAULT_BRANCHES_PER_WAYPOINT } = {}) {
   const result = [];
   let minClearance = Infinity;
+  const lastIdx = waypoints.length - 1;
+
+  // Segment check with optional "near-contact" portions: only the part of the segment that is
+  // physically close to a platform (lift-off at the start, touch-down at the end) gets the
+  // smaller margin; the rest keeps the full margin. Exact, because joint motion is linear
+  // interpolation, so a sub-segment's swept check is the sub-path of the full move.
+  const checkLeg = (k, from, to) => {
+    const startNear = k === 0 && nearStartMargin != null ? nearStartMargin : null;
+    const endNear = k === lastIdx && nearEndMargin != null ? nearEndMargin : null;
+    if (startNear == null && endNear == null) return checkSegment(tools, from, to, margin);
+    const tA = startNear != null ? NEAR_CONTACT_FRACTION : 0;
+    const tB = endNear != null ? 1 - NEAR_CONTACT_FRACTION : 1;
+    const parts = [];
+    if (tA > 0) parts.push([0, tA, startNear]);
+    if (tB > tA) parts.push([tA, tB, margin]);
+    if (tB < 1) parts.push([tB, 1, endNear]);
+    let minC = Infinity;
+    for (const [a, b, m] of parts) {
+      const seg = checkSegment(tools, lerpJoints(from, to, a), lerpJoints(from, to, b), m);
+      if (!seg.ok) return seg;
+      minC = Math.min(minC, seg.minClearance);
+    }
+    return { ok: true, minClearance: minC };
+  };
 
   const dfs = (k, fromJoints) => {
     if (k === waypoints.length) return true;
-    const ik = tools.solveIK({ position: waypoints[k], yaw }, { seedJoints: fromJoints });
+    const ik = tools.solveIK({ position: waypoints[k], yaw: yawFor(waypoints[k]) }, { seedJoints: fromJoints });
     if (!ik.ok) return false;
     for (const sol of ik.data.allSolutions.slice(0, branches)) {
       if (budget.checks-- <= 0) return false;
-      const segMargin = k === waypoints.length - 1 ? finalMargin : margin;
-      const seg = checkSegment(tools, fromJoints, sol.joints, segMargin);
+      const seg = checkLeg(k, fromJoints, sol.joints);
       if (!seg.ok) continue;
       result.push(sol.joints);
       const prevMin = minClearance;
@@ -246,9 +300,11 @@ function verifyCandidate(tools, startJoints, waypoints, yaw, margin, budget, fin
  *             rank: number, evaluated: number, ranked: number }
  *          | { ok: false, reason: string, evaluated: number, ranked: number }}
  */
-export function planRoute(tools, { goalTcp, finalTcp = null, yaw, obstacles, workspace, carriedBelowTcp, margins = DEFAULT_MARGINS, maxChecks = 6000, branchesPerWaypoint = DEFAULT_BRANCHES_PER_WAYPOINT }) {
+export function planRoute(tools, { goalTcp, finalTcp = null, startsInContact = false, yaw, yawAt = null, obstacles, workspace, carriedBelowTcp, margins = DEFAULT_MARGINS, maxChecks = 6000, branchesPerWaypoint = DEFAULT_BRANCHES_PER_WAYPOINT, speeds = { transfer: 1.0, final: 0.4 }, rankBy = 'travel' }) {
   const startJoints = tools.getJointPositions().data;
   const startTcp = tools.getEndEffectorPose().data.position;
+  // Gripper yaw per waypoint: constant by default, or a function (e.g. H2 "yaw follows the base").
+  const yawFor = typeof yawAt === "function" ? yawAt : () => yaw;
   const generated = generateCorridorCandidates({
     startTcp, goalTcp, obstacles, carriedBelowTcp, workspace,
   });
@@ -260,13 +316,19 @@ export function planRoute(tools, { goalTcp, finalTcp = null, yaw, obstacles, wor
     ? generated.candidates.map((c) => ({ ...c, waypoints: [...c.waypoints, finalTcp] }))
     : generated.candidates;
 
-  // 1. IK pre-pass + rank by joint travel (stable: ties keep generation order).
+  // 1. IK pre-pass + rank by joint travel (default) or estimated execution time (rankBy: time), then
+  //    generation order (stable, deterministic). Time uses the documented motion model.
+  const spec = tools.getRobotSpec();
   const ranked = [];
   candidates.forEach((c, idx) => {
-    const est = estimateCandidate(tools, startJoints, c.waypoints, yaw);
-    if (est) ranked.push({ ...c, travel: est.travel, idx });
+    const est = estimateCandidate(tools, startJoints, c.waypoints, yawFor);
+    if (est) ranked.push({ ...c, travel: est.travel, time: estimateChainTime(spec, est.chain, speeds, Boolean(finalTcp)), idx });
   });
-  ranked.sort((a, b) => a.travel - b.travel || a.idx - b.idx);
+  // H4 measured (Level 2): rankBy 'time' gave -0.8% simTime but +3.3% joint and +3.0% path vs
+  // rankBy 'travel', so 'travel' is the default. 'time' stays available as an option.
+  ranked.sort(rankBy === 'time'
+    ? (a, b) => a.time - b.time || a.travel - b.travel || a.idx - b.idx
+    : (a, b) => a.travel - b.travel || a.idx - b.idx);
 
   // 2. Verify in rank order; largest margin first.
   // Budget is reset per margin pass so a smaller margin always gets a fair chance.
@@ -275,9 +337,14 @@ export function planRoute(tools, { goalTcp, finalTcp = null, yaw, obstacles, wor
   for (const margin of margins) {
     const budget = { checks: maxChecks };
     const finalMargin = finalTcp ? Math.min(margin, FINAL_SEGMENT_MARGIN) : margin;
+    const segOpts = {
+      nearEndMargin: finalTcp ? finalMargin : null,
+      nearStartMargin: startsInContact ? Math.min(margin, START_SEGMENT_MARGIN) : null,
+      branches: branchesPerWaypoint,
+    };
     for (const [rankIdx, c] of ranked.entries()) {
       evaluated++;
-      const v = verifyCandidate(tools, startJoints, c.waypoints, yaw, margin, budget, finalMargin, branchesPerWaypoint);
+      const v = verifyCandidate(tools, startJoints, c.waypoints, yawFor, margin, budget, segOpts);
       if (v) {
         // Note: the safety guarantee is `margin` (every segment passed the swept check with all
         // obstacles inflated by it). The engine's minClearance number is NOT reported: for the
@@ -290,6 +357,7 @@ export function planRoute(tools, { goalTcp, finalTcp = null, yaw, obstacles, wor
           margin,
           finalMargin,
           travel: c.travel,
+          estTime: c.time,
           rank: rankIdx + 1, // position in the cost ranking within the successful margin pass
           evaluated,         // total candidates verified across all margin passes
           ranked: ranked.length,

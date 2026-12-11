@@ -12,8 +12,8 @@
  */
 
 export const SPEED = Object.freeze({
-  transfer: 0.7, // free-space moves
-  approach: 0.4, // final descents near platforms / the module
+  transfer: 1.0, // free-space moves (H1: legal max per robot-model maxSpeedScale; REC-02 0.80 cap is false)
+  approach: 0.4, // final descents near platforms / the module (kept conservative by design)
 });
 
 /** Safety margins tried in order (meters). Larger first, relax only if nothing fits. */
