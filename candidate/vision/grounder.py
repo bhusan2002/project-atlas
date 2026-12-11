@@ -262,7 +262,7 @@ class VisionGrounder:
 
     def _call_gemini(self, b64_img: str, prompt: str, timeout_s: float = 12.0) -> dict[str, Any]:
         url = self.api_url
-        if "generativelanguage.googleapis.com" not in url:
+        if "generativelanguage.googleapis.com" not in url or f"models/{self.model}" not in url:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
 
         payload = {
@@ -305,6 +305,27 @@ class VisionGrounder:
             else:
                 b64 = self._encode_jpeg_b64(frame)
                 raw = self._call_openai(b64, prompt)
+        except urllib.error.HTTPError as exc:
+            latency_ms = (time.perf_counter() - t0) * 1000.0
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                pass
+            msg = f"grounder-http-{exc.code}: {exc.reason} | {body}"
+            if self.provider != "mock":
+                print(f"[VisionGrounder:{self.provider}] {msg}", flush=True)
+            return GroundingResult(
+                found=False,
+                bbox_norm=(0.0, 0.0, 0.0, 0.0),
+                color_hint=None,
+                confidence=0.0,
+                notes=msg,
+                provider=self.provider,
+                frame_idx=frame_idx,
+                timestamp_ms=timestamp_ms,
+                latency_ms=latency_ms,
+            )
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
             latency_ms = (time.perf_counter() - t0) * 1000.0
             msg = f"grounder-error: {exc}"
