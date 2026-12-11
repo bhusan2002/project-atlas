@@ -252,6 +252,7 @@ class VisionGrounder:
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",
+                "User-Agent": "atlas-vision/1.0",
             },
             method="POST",
         )
