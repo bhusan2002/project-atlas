@@ -1,10 +1,4 @@
-/** Persistent Level 2 engineering handover store. */
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const directory = path.dirname(fileURLToPath(import.meta.url));
-const runtimeStore = path.join(directory, 'runtime_entries.json');
+/** Persistent Level 2 engineering handover store (browser and Node compatible). */
 
 export const BLACK_BOX_STATUS = {
   implemented: true,
@@ -74,21 +68,26 @@ const REJECTED = [
 ];
 
 async function readRuntimeEntries() {
-  try {
-    const parsed = JSON.parse(await fs.readFile(runtimeStore, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    if (error.code === 'ENOENT') return [];
-    throw error;
-  }
+  if (typeof window === 'undefined') return [];
+  const response = await fetch('/api/black-box');
+  const result = await response.json();
+  return Array.isArray(result.data?.entries) ? result.data.entries : [];
 }
 
 export async function saveEntry(entry) {
   if (!entry || typeof entry !== 'object') return { ok: false, message: 'Entry must be an object.' };
+  if (typeof window === 'undefined') {
+    return { ok: false, message: 'Use the dashboard API to append runtime entries; verified handover records remain persisted in this module.' };
+  }
   const entries = await readRuntimeEntries();
   const saved = { ...entry, savedAt: new Date().toISOString() };
   entries.push(saved);
-  await fs.writeFile(runtimeStore, `${JSON.stringify(entries, null, 2)}\n`, 'utf8');
+  const response = await fetch('/api/black-box', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entries }),
+  });
+  if (!response.ok) return { ok: false, message: `Persistence request failed (${response.status}).` };
   return { ok: true, entry: saved };
 }
 
