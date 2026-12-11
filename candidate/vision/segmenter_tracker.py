@@ -191,7 +191,7 @@ class SegmenterTracker:
         cv2.normalize(hsv_hist, hsv_hist, 0, 255, cv2.NORM_MINMAX)
 
         lab_mean = np.mean(core_lab.reshape(-1, 3), axis=0)
-        lab_std = np.maximum(np.std(core_lab.reshape(-1, 3), axis=0), np.array([14.0, 10.0, 10.0], dtype=np.float32))
+        lab_std = np.maximum(np.std(core_lab.reshape(-1, 3), axis=0), np.array([10.0, 7.0, 7.0], dtype=np.float32))
 
         model = AppearanceModel(
             hsv_hist=hsv_hist,
@@ -226,16 +226,16 @@ class SegmenterTracker:
             return np.zeros((h, w), dtype=np.uint8)
 
         roi_lab = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
-        diff = np.abs(roi_lab - model.lab_mean) / (2.6 * model.lab_std + 1e-5)
+        diff = np.abs(roi_lab - model.lab_mean) / (2.2 * model.lab_std + 1e-5)
         dist_sq = np.sum(diff * diff, axis=2)
-        lab_mask = (dist_sq <= 1.25).astype(np.uint8) * 255
+        lab_mask = (dist_sq <= 1.05).astype(np.uint8) * 255
 
         if model.low_sat_mode:
             raw_roi_mask = lab_mask
         else:
             roi_hsv = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)
             bp = cv2.calcBackProject([roi_hsv], [0, 1], model.hsv_hist, [0, 180, 0, 256], 1)
-            _, bp_mask = cv2.threshold(bp, 35, 255, cv2.THRESH_BINARY)
+            _, bp_mask = cv2.threshold(bp, 65, 255, cv2.THRESH_BINARY)
             raw_roi_mask = cv2.bitwise_and(lab_mask, bp_mask)
 
         cleaned_roi = clean_binary_mask(raw_roi_mask, kernel_size=5)
@@ -243,7 +243,7 @@ class SegmenterTracker:
         full_mask[ry1:ry2, rx1:rx2] = cleaned_roi
 
         min_area = max(36, int(0.18 * model.expected_area))
-        max_area = min(int(0.65 * h * w), int(4.5 * max(model.expected_area, 100.0)))
+        max_area = min(int(0.35 * h * w), int(3.0 * max(model.expected_area, 100.0)))
         return select_best_component(
             full_mask,
             expected_center=expected_center,
@@ -432,3 +432,4 @@ def annotate_frame(
     )
     cv2.putText(vis, hud, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55, status_color, 2, cv2.LINE_AA)
     return vis
+

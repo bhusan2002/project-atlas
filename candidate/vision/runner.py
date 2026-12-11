@@ -137,8 +137,9 @@ def run_pipeline(
     status_counts: dict[str, int] = {}
 
     try:
+        win_initialized = False
         if show:
-            cv2.namedWindow("ATLAS Level 3 Vision", cv2.WINDOW_NORMAL)
+            cv2.namedWindow("ATLAS Level 3 Vision", cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
 
         with tracks_path.open("w", encoding="utf-8") as f_out:
             for idx, (frame, ts_ms, source_fps) in enumerate(frame_iter):
@@ -173,6 +174,15 @@ def run_pipeline(
                 writer.write(vis)
 
                 if show:
+                    if not win_initialized:
+                        disp_h, disp_w = vis.shape[:2]
+                        disp_scale = min(1.0, 720.0 / float(max(disp_h, disp_w)))
+                        cv2.resizeWindow(
+                            "ATLAS Level 3 Vision",
+                            max(1, int(round(disp_w * disp_scale))),
+                            max(1, int(round(disp_h * disp_scale))),
+                        )
+                        win_initialized = True
                     cv2.imshow("ATLAS Level 3 Vision", vis)
                     if cv2.waitKey(1) & 0xFF == ord("q"):
                         break

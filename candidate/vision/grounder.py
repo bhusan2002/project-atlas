@@ -101,13 +101,13 @@ def _clamp_bbox(bbox: Any) -> tuple[float, float, float, float]:
 
 # Prompt-aware HSV color ranges for offline/mock grounding
 _COLOR_HSV_RANGES: dict[str, list[tuple[tuple[int, int, int], tuple[int, int, int]]]] = {
-    "red": [((0, 90, 60), (10, 255, 255)), ((168, 90, 60), (180, 255, 255))],
-    "orange": [((10, 100, 70), (22, 255, 255))],
-    "yellow": [((22, 90, 70), (36, 255, 255))],
-    "green": [((38, 70, 50), (85, 255, 255))],
-    "cyan": [((85, 70, 60), (102, 255, 255))],
-    "blue": [((102, 80, 50), (130, 255, 255))],
-    "purple": [((130, 60, 50), (165, 255, 255))],
+    "red": [((0, 135, 70), (7, 255, 255)), ((170, 130, 65), (180, 255, 255))],
+    "orange": [((8, 130, 80), (22, 255, 255))],
+    "yellow": [((22, 110, 80), (36, 255, 255))],
+    "green": [((38, 80, 50), (85, 255, 255))],
+    "cyan": [((85, 80, 60), (102, 255, 255))],
+    "blue": [((102, 90, 50), (130, 255, 255))],
+    "purple": [((130, 70, 50), (165, 255, 255))],
     "white": [((0, 0, 200), (180, 40, 255))],
     "silver": [((0, 0, 120), (180, 55, 225))],
     "gray": [((0, 0, 70), (180, 50, 190))],
@@ -147,20 +147,26 @@ def _mock_ground_frame(frame: np.ndarray, prompt: str) -> dict[str, Any]:
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
 
-    num_labels, _, stats, centroids = cv2.connectedComponentsWithStats(mask)
+    num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(mask)
     min_area = max(36, int(0.0008 * h * w))
+    max_area = int(0.32 * h * w)
     best_idx = -1
     best_score = -1.0
 
     prefer_left = "left" in lower_prompt
     prefer_right = "right" in lower_prompt
 
+    sat_chan = hsv[:, :, 1]
     for idx in range(1, num_labels):
         area = int(stats[idx, cv2.CC_STAT_AREA])
-        if area < min_area or area > 0.75 * h * w:
+        if area < min_area or area > max_area:
             continue
         cx = float(centroids[idx][0]) / w
-        score = float(area)
+        bw_c = max(1, int(stats[idx, cv2.CC_STAT_WIDTH]))
+        bh_c = max(1, int(stats[idx, cv2.CC_STAT_HEIGHT]))
+        fill_ratio = area / float(bw_c * bh_c)
+        mean_sat = float(np.mean(sat_chan[labels == idx])) / 255.0
+        score = float(area) * (0.3 + mean_sat) * (0.4 + 0.6 * fill_ratio)
         if prefer_left:
             score *= max(0.2, 1.5 - cx)
         elif prefer_right:
@@ -370,3 +376,4 @@ class AsyncVisionGrounder:
 
     def close(self) -> None:
         self._executor.shutdown(wait=False)
+
