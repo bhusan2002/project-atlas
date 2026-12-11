@@ -5,81 +5,71 @@
 
 ---
 
-## Step-by-Step Plan (What, How, and Which Files)
+## Step-by-Step Execution Log (What, How, and Which Files)
 
 ### Step 1 — Verify Baseline Environment & Tests
-- **What:** Confirm the simulator, unit tests, and diagnostic demo run cleanly before making changes.
-- **How:** Run `npm run test` and `npm run diagnostic` from `project-atlas/`.
+- **What:** Confirmed the simulator, unit tests, and diagnostic demo run cleanly before making changes.
+- **How:** Ran `npm run test` (11/11 passed) and `npm run diagnostic` from `project-atlas/`.
 - **Files Created / Updated:** None (verification only).
-- **Status:** Pending
+- **Status:** Done
 
 ---
 
 ### Step 2 — Build Dynamic Collision-Free Path Planner & IK Selector
-- **What:** Create a reusable, pure ES-module planning helper so the robot dynamically routes around arbitrary 3D obstacles (low walls, tall pillars, inner racks) without hardcoded waypoints.
+- **What:** Created a reusable, pure ES-module planning helper so the robot dynamically routes around arbitrary 3D obstacles (low walls, tall pillars, inner racks) without hardcoded waypoints.
 - **How:**
-  - Read workspace bounds and obstacles dynamically via `scanEnvironment()`.
-  - Implement **IK branch selection** using `solveIK(pose, { seedJoints })`: inspect `allSolutions`, filter out colliding configurations with `checkCollision`, and pick the valid branch with minimum joint distance from the current joints.
-  - Implement **deterministic joint-space path planning**:
-    1. Try a direct swept-collision-checked segment (`checkCollision({ fromJoints, toJoints })`) first.
-    2. If blocked, run a deterministic PRM / RRT-style joint-space graph search (using a fixed-seed PRNG so runs are 100% repeatable across clean resets) over valid collision-free joint configurations.
-    3. Apply deterministic path shortcutting (`checkCollision` between non-adjacent waypoints) to remove unnecessary detours and reduce `simTime` and `totalJointMovement`.
-  - Keep the module pure JS (no Node `fs` imports) so it works in both headless CLI and the browser 3D dashboard (`npm run dev`).
+  - Implemented `selectCollisionFreeIK` using `solveIK(pose, { seedJoints })`, filtering `allSolutions` via `checkCollision` to pick the nearest collision-free joint branch.
+  - Implemented `planJointPath` and `executeJointPath`:
+    1. Checks direct swept collision (`checkCollision({ fromJoints, toJoints })`) first.
+    2. Tries Cartesian-guided 1-hop and 2-hop via-points (`computeFK(q).data.tcp.position`).
+    3. Falls back to a deterministic Bidirectional RRT-Connect (`mulberry32` fixed-seed PRNG) in 6-DOF joint space within `getRobotSpec().joints` limits.
+    4. Applies `shortcutPath` to eliminate unnecessary intermediate waypoints.
 - **Files Created / Updated:**
-  - **Create:** `candidate/strategies/motionPlanner.js`
-- **Status:** Pending
+  - **Created:** `candidate/strategies/motionPlanner.js`
+- **Status:** Done
 
 ---
 
 ### Step 3 — Implement the Fault-Resilient Mission Controller
-- **What:** Replace the starter stub in `missionController.js` with the full dynamic pick-and-place and fault-recovery mission sequence.
+- **What:** Replaced the starter stub in `missionController.js` with the full dynamic pick-and-place and fault-recovery mission sequence.
 - **How:**
-  1. **Sense environment:** Call `scanEnvironment()` and `getObjectPose('EM-01')` to get dynamic `EM-01` position/yaw, `destination` position/`surfaceZ`/`tolerance`, and `platforms`.
-  2. **Pick sequence (`EM-01`):**
-     - Compute a collision-free path to a **pre-grasp hover** pose above `EM-01` (matching `EM-01` yaw, pointing straight down).
-     - Descend cleanly to the grasp pose (`<= 32 mm` XY, `<= 28 mm` Z from `EM-01` center).
-     - **Gripper slip recovery loop:** Call `closeGripper()`, then verify with `inspectGripper()`. If `GRIPPER_SLIP_FAULT` occurs or `holdingObjectId !== 'EM-01'`, call `openGripper()`, re-read `getObjectPose('EM-01')`, re-align if needed, and retry.
-  3. **Transit & Place sequence (Processing Station B):**
-     - Lift vertically to a safe clearance height above Source Station A.
-     - Plan and execute a collision-free joint-space path from lift pose to a **pre-place hover** pose above `destination.position` (using `checkCollision` so the carried `0.07 × 0.07 × 0.08 m` box never hits obstacles).
-     - Descend to the safe release height (`<= 25 mm` XY of Station B center, `<= 45 mm` above `destination.surfaceZ` so `UNSAFE_DROP_HEIGHT` is never triggered).
-     - Call `openGripper()`, retract upward safely, and verify `getMissionStatus().data.success === true`.
-  4. **Sensor noise resilience:** Avoid introducing any artificial XY offset under `±10 mm` bounded sensor noise; optionally sample/verify pose cleanly within grasp tolerance.
+  1. Dynamically reads `EM-01` pose (`readObjectPose`, averaging multiple samples when `uncertainty` is active without adding XY bias), `destination`, and `platforms`.
+  2. Moves to pre-grasp hover (`+0.14 m` Z) and descends to grasp `EM-01` matching `objPose.yaw`.
+  3. Executes `closeGripper()` + `inspectGripper()` retry loop: on `GRIPPER_SLIP_FAULT`, calls `openGripper()`, re-reads `getObjectPose`, re-aligns, and retries.
+  4. Lifts to safe clearance, routes collision-free to pre-place hover above Station B, descends to `surfaceZ + objHeight / 2 + 0.001` (`~41 mm <= 45 mm` safe drop limit), calls `openGripper()`, and retracts.
 - **Files Created / Updated:**
-  - **Update:** `candidate/controller/missionController.js`
-- **Status:** Pending
+  - **Updated:** `candidate/controller/missionController.js`
+- **Status:** Done
 
 ---
 
 ### Step 4 — Test All 5 Public Level 1 Scenarios
-- **What:** Verify the controller passes every Level 1 scenario with zero collisions and deterministic repeatability.
-- **How:** Run:
-  - `npm run sim -- --scenario baseline --seed 42` (twice to check determinism)
-  - `npm run sim -- --scenario obstacle_barrier --seed 42`
-  - `npm run sim -- --scenario obstacle_pillar_shifted --seed 42`
-  - `npm run sim -- --scenario obstacle_inner_block --seed 42`
-  - `npm run sim -- --scenario soak_test_fault --seed 77`
-- **Files Created / Updated:** None (simulation testing; fix any edge cases in `candidate/strategies/motionPlanner.js` or `candidate/controller/missionController.js` if found).
-- **Status:** Pending
+- **What:** Verified all 5 public scenarios pass with 0 collisions and 0 violations, plus 6/6 multi-seed soak tests.
+- **How:** Ran `npm run sim` on all 5 scenarios and `npm run benchmark -- --scenario soak_test_fault --runs 6 --seed 1`:
+  - `baseline` (`seed=42`): PASS (`simTime=5.9454s`, `dXY=0.00mm`, `collisions=0`)
+  - `obstacle_barrier` (`seed=42`): PASS (`simTime=6.4906s`, `dXY=0.00mm`, `collisions=0`)
+  - `obstacle_pillar_shifted` (`seed=42`): PASS (`simTime=6.7026s`, `dXY=0.00mm`, `collisions=0`)
+  - `obstacle_inner_block` (`seed=42`): PASS (`simTime=6.5223s`, `dXY=0.00mm`, `collisions=0`)
+  - `soak_test_fault` (`seed=77`): PASS (`simTime=7.8524s`, `dXY=2.05mm`, `collisions=0`)
+  - `soak_test_fault` benchmark (6 seeds): `6/6` PASS (`avgTime=7.859s`, `collisions=0`)
+- **Files Created / Updated:** None (simulation testing).
+- **Status:** Done
 
 ---
 
 ### Step 5 — Create & Verify a Custom Obstacle Scenario
-- **What:** Add at least one custom obstacle scenario JSON under `candidate/experiments/` and verify the controller passes it.
-- **How:** Copy a public scenario template (e.g., `baseline.json`), add a challenging custom obstacle layout (e.g., staggered barrier + pillar or overhead bridge), save it under `candidate/experiments/`, and run `npm run sim -- --scenario <path-or-name> --seed 42`.
+- **What:** Created a custom obstacle scenario combining an inner rack, a `0.88 m` tall pillar, shifted stations, rotated module (`0.7854 rad`), sensor noise, and gripper slip fault.
+- **How:** Saved scenario JSON and ran `npm run sim -- --scenario candidate/experiments/custom_obstacles.json --seed 42`: PASS (`simTime=9.0484s`, `dXY=6.70mm`, `dZ=0.00mm`, `collisions=0`, `violations=0`).
 - **Files Created / Updated:**
-  - **Create:** `candidate/experiments/custom_obstacles.json`
-- **Status:** Pending
+  - **Created:** `candidate/experiments/custom_obstacles.json`
+- **Status:** Done
 
 ---
 
 ### Step 6 — Run Official Level 1 Validation & Complete Questionnaire
-- **What:** Generate the official Level 1 pass record (unlocking Level 2) and write the engineering questionnaire answers.
-- **How:**
-  - Run `npm run validate -- --level 1` (writes `assessment/results.json` and unpacks `assessment/level-02/TASK.md`).
-  - Write concise 2–4 sentence answers to the 4 questions in `assessment/level-01/QUESTIONNAIRE.md`.
+- **What:** Generated official Level 1 pass record (unlocking Level 2) and saved engineering questionnaire answers.
+- **How:** Ran `npm run validate -- --level 1` (all 7 checks passed, unlocked `assessment/level-02/TASK.md`) and wrote `candidate/notes/level-01-answers.md`.
 - **Files Created / Updated:**
-  - **Generated:** `assessment/results.json` (and unlocked `assessment/level-02/TASK.md`)
-  - **Create:** `candidate/notes/level-01-answers.md`
-- **Status:** Pending
-
+  - **Generated:** `assessment/results.json` (and unlocked `assessment/level-02/`)
+  - **Created:** `candidate/notes/level-01-answers.md`
+- **Status:** Done
