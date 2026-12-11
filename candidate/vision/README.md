@@ -127,3 +127,19 @@ All numbers come from `python test_and_benchmark.py`: **67/67 checks passed**.
 - Faces and people are tracked by their colour histogram after the model grounds them, so a background with similar skin or clothing colours can cause drift until the next re-grounding (4 s).
 - This OpenCV 5.1 build has no Haar or HOG detectors, so there is no offline face or person detection.
 - All colour and tracking tests use synthetic images. The accuracy numbers are best-case.
+
+## Live colour tools (Mac camera) and calibration
+```bash
+python colour_live.py labels                          # see what the classifier assigns to every pixel
+python colour_live.py detect --colour "dark blue"     # live detection (mask, bbox, centroid, confidence); press c to calibrate
+python colour_live.py detect --colour orange --track  # through the full tracker (TRACKING / REACQUIRING / LOST)
+python colour_live.py calibrate --name "my mug"       # SPACE, drag a box, ENTER: saves colour_profiles.json (reloaded automatically)
+python colour_live.py sample --colour white           # saves a labelled webcam sample to samples/; test_colours.py scores it
+```
+Lighting correction (`colors.LIGHTING`): 3×3 Gaussian denoise, mild grey-world white balance (50 %, ±12 %), white-patch brightness gain (capped 0.85–1.25×), and 50 % CLAHE on V for detection. The tracker skips CLAHE. Objects are chosen by colour fraction (majority vote, including shadow siblings), solidity, size and previous position. Touching objects are split by watershed. Candidates with confidence below 0.55 are reported as not found.
+
+Latest `test_and_benchmark.py` run: **68/70 checks**. Two recall checks fail:
+- overall detection recall is 0.833 (target 0.85);
+- normal-light recall is 0.897 (target 0.95).
+
+Precision is 0.956 and the false-positive rate on absent colours is 0.054. The 14-colour confusion-matrix accuracy is 0.931 over 8 lighting conditions. Speed at 640×480: 138.6 FPS sustained, p95 21.4 ms. No real webcam samples have been evaluated yet.

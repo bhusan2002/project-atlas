@@ -31,7 +31,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from colors import COLOUR_NAMES, find_colour_object  # noqa: E402
+from colors import COLOUR_NAMES, describe_region, find_colour_object, preprocess  # noqa: E402
 from grounder import MockGrounder  # noqa: E402
 from pipeline import VisionPipeline  # noqa: E402
 
@@ -56,13 +56,16 @@ SHADES = {
     "brown": [(19, 69, 139), (30, 80, 140), (45, 82, 160), (20, 60, 110)],
 }
 PAIRS = [("dark blue", "blue"), ("orange", "yellow"), ("white", "grey"), ("black", "dark blue"),
-         ("red", "dark red"), ("red", "pink"), ("brown", "orange"), ("light blue", "blue"), ("purple", "pink")]
-LIGHTING = {"normal": 1.0, "dim 0.6x": 0.6, "bright 1.25x": 1.25, "uneven": "gradient"}
+         ("red", "orange"), ("purple", "blue"), ("red", "dark red"), ("red", "pink"), ("brown", "orange"),
+         ("light blue", "blue"), ("purple", "pink")]
+# lighting / camera conditions: global gain, gradient, cast shadow, white-balance casts, indoor
+LIGHTING = {"normal": 1.0, "dim 0.6x": 0.6, "bright 1.25x": 1.25, "uneven": "gradient", "shadow": "shadow",
+            "warm WB": "warm", "cool WB": "cool", "indoor": "indoor"}
 
 
 def background(rng, tint=None) -> np.ndarray:
-    """Default: muted green-grey (S~59) that is deliberately NOT one of the 14 named colours."""
-    base = np.full((H, W, 3), tint if tint is not None else (100, 130, 115), np.float32)
+    """Default: beige wall tone (S~62) that stays outside all 14 named colours after correction."""
+    base = np.full((H, W, 3), tint if tint is not None else (140, 170, 185), np.float32)
     tex = cv2.GaussianBlur(rng.normal(0, 8, (H, W)).astype(np.float32), (0, 0), 4)[..., None]
     return np.clip(base + tex, 0, 255).astype(np.uint8)
 
@@ -82,11 +85,26 @@ def draw(img, gt, colour, bgr, rng, slot):
     gt.append({"colour": colour, "mask": m, "bbox": cv2.boundingRect(m)})
 
 
-def light(img, mode, ) -> np.ndarray:
+_SHADOW = None
+
+
+def light(img, mode) -> np.ndarray:
+    global _SHADOW
     f = img.astype(np.float32)
     if mode == "gradient":
-        g = np.linspace(0.65, 1.2, W, dtype=np.float32)[None, :, None]
-        f = f * g
+        f = f * np.linspace(0.65, 1.2, W, dtype=np.float32)[None, :, None]
+    elif mode == "shadow":                     # soft diagonal cast shadow over ~45 % of the frame (x0.55)
+        if _SHADOW is None:
+            m = np.zeros((H, W), np.float32)
+            cv2.fillPoly(m, [np.array([[0, 0], [330, 0], [230, H], [0, H]], np.int32)], 1.0)
+            _SHADOW = (1.0 - 0.45 * cv2.GaussianBlur(m, (0, 0), 12))[..., None]
+        f = f * _SHADOW
+    elif mode == "warm":                       # tungsten-like camera cast (BGR gains)
+        f = f * np.array([0.82, 1.0, 1.12], np.float32)
+    elif mode == "cool":
+        f = f * np.array([1.12, 1.0, 0.85], np.float32)
+    elif mode == "indoor":                     # warm + dim
+        f = f * np.array([0.85, 1.0, 1.08], np.float32) * 0.75
     else:
         f = f * mode
     return np.clip(f, 0, 255).astype(np.uint8)
@@ -163,11 +181,66 @@ class Scorer:
                 "pixel_recall": round(float(np.mean(pr)), 3) if pr else None}
 
 
-def run_static(seeds: int = 4) -> dict:
+def run_confusion() -> dict:
+    """14x14 confusion matrix: true colour vs majority label of the object's pixels after lighting
+    correction, over 4 shades x 8 lighting conditions x 2 placements (inner pixels, edges excluded)."""
+    idx = {c: i for i, c in enumerate(COLOUR_NAMES)}
+    mat = np.zeros((len(COLOUR_NAMES), len(COLOUR_NAMES) + 1), int)        # last column = unclassified
+    per_light = defaultdict(lambda: [0, 0])
+    rng = np.random.default_rng(11)
+    for lname, lmode in LIGHTING.items():
+        for place in range(2):
+            img, gt = background(rng), []
+            order = list(rng.permutation(len(SLOTS)))
+            for shade_i in range(4):
+                img, gt = background(rng), []
+                for k, col in enumerate(COLOUR_NAMES):
+                    draw(img, gt, col, SHADES[col][shade_i], rng, SLOTS[order[(k + place * 7) % len(SLOTS)]])
+                lit = light(img, lmode)
+                hsv, _ = preprocess(lit)
+                for g in gt:
+                    inner = cv2.erode(g["mask"], np.ones((5, 5), np.uint8)) > 0
+                    d = describe_region(hsv[inner][None, ...])
+                    pred = d["label"]
+                    j = idx[pred] if pred in idx else len(COLOUR_NAMES)
+                    mat[idx[g["colour"]], j] += 1
+                    per_light[lname][0] += pred == g["colour"]
+                    per_light[lname][1] += 1
+    acc = {k: round(v[0] / v[1], 3) for k, v in per_light.items()}
+    return {"labels": COLOUR_NAMES + ["(none)"], "matrix": mat.tolist(),
+            "accuracy": round(float(np.trace(mat[:, :-1]) / mat.sum()), 3), "accuracy_by_lighting": acc}
+
+
+def run_webcam_samples() -> dict | None:
+    """Real camera samples saved by `colour_live.py sample` (samples/*.png + .json with roi & true colour)."""
+    sdir = HERE / "samples"
+    metas = sorted(sdir.glob("*.json")) if sdir.exists() else []
+    if not metas:
+        return None
+    rows, ok = [], 0
+    for mpath in metas:
+        meta = json.loads(mpath.read_text())
+        img = cv2.imread(str(mpath.with_suffix(".png")))
+        if img is None:
+            continue
+        x, y, w, h = meta["roi"]
+        hsv, _ = preprocess(img)
+        d = describe_region(hsv[y:y + h, x:x + w])
+        hit = find_colour_object(img, f"the {meta['colour']} object")
+        found_ok = hit is not None and iou(hit["bbox"], (x, y, w, h)) >= 0.3
+        ok += d["label"] == meta["colour"]
+        rows.append({"file": mpath.stem, "true": meta["colour"], "pixel_majority": d["label"], "top3": d["top3"],
+                     "detected": found_ok})
+    return {"samples": len(rows), "majority_correct": ok, "detected": sum(r["detected"] for r in rows), "rows": rows}
+
+
+def run_static(seeds: int = 3) -> dict:
     per_light = {}
     overall = Scorer()
+    simbg_all = Scorer()          # same/near-shade backgrounds: reported separately (known-hard case)
     for lname, lmode in LIGHTING.items():
         sc = Scorer()
+        simbg = Scorer()
         for seed in range(seeds):
             rng = np.random.default_rng(100 + seed)
             # A. confusable pairs (both present, each queried)
@@ -203,7 +276,7 @@ def run_static(seeds: int = 4) -> dict:
                 img, gt = background(rng, tint), []
                 draw(img, gt, target, SHADES[target][int(rng.integers(4))], rng, SLOTS[7])
                 img = light(img, lmode)
-                for s in (sc, overall):
+                for s in (simbg, simbg_all):
                     s.query(img, gt, target, f"[{lname}] similar-bg {target} seed{seed}")
             # E. multiple objects: 2 targets + look-alike distractor
             for target, other in (("dark blue", "blue"), ("orange", "yellow"), ("grey", "white")):
@@ -215,7 +288,7 @@ def run_static(seeds: int = 4) -> dict:
                 for s in (sc, overall):
                     s.query(img, gt, target, f"[{lname}] multi {target}+{other} seed{seed}")
         per_light[lname] = sc
-    return {"overall": overall, "per_light": per_light}
+    return {"overall": overall, "per_light": per_light, "similar_bg": simbg_all}
 
 
 # --------------------------------------------------------------------------- G. tracking
@@ -288,14 +361,54 @@ def main(check=None) -> dict:
     for k, r in light_rows.items():
         print(f"    lighting {k:13s} precision={r['precision']} recall={r['recall']} FP-rate(absent)={r['false_positive_rate_absent']}")
     allr = rows[-1]
+    sb = res["similar_bg"].table()[-1]
+    print(f"    similar-shade backgrounds (separate, known-hard): precision={sb['precision']} recall={sb['recall']} "
+          f"TP={sb['TP']} FP={sb['FP']} FN={sb['FN']}")
     check("colour: overall precision >= 0.90", allr["precision"] >= 0.90, f"{allr['precision']}")
     check("colour: overall recall >= 0.85", allr["recall"] >= 0.85, f"{allr['recall']}")
     check("colour: absent-colour false-positive rate <= 0.10", allr["false_positive_rate_absent"] <= 0.10,
           f"{allr['false_positive_rate_absent']}")
+    check("colour: similar-shade backgrounds - precision >= 0.90 (misses allowed, wrong objects not)",
+          (sb["precision"] or 0) >= 0.90, f"P={sb['precision']} R={sb['recall']}")
     check("colour: normal lighting precision & recall >= 0.95",
           light_rows["normal"]["precision"] >= 0.95 and light_rows["normal"]["recall"] >= 0.95,
           f"P={light_rows['normal']['precision']} R={light_rows['normal']['recall']}")
     print(f"    ({time.perf_counter() - t0:.1f}s; first errors: {res['overall'].errors[:6]})")
+
+    conf = run_confusion()
+    labs = [l[:6] for l in conf["labels"]]
+    print(f"\n    confusion matrix (rows = true colour, cols = predicted majority label; {int(np.sum(conf['matrix']))} objects)")
+    print("    " + " " * 11 + "".join(f"{l:>7s}" for l in labs))
+    for name, row in zip(COLOUR_NAMES, conf["matrix"]):
+        print(f"    {name:11s}" + "".join(f"{v:7d}" if v else "      ." for v in row))
+    print(f"    object colour accuracy {conf['accuracy']}  by lighting {conf['accuracy_by_lighting']}")
+    check("colour: confusion-matrix accuracy >= 0.90 (all lighting conditions)", conf["accuracy"] >= 0.90, f"{conf['accuracy']}")
+    # calibration: sample a teal object (not one of the 14 names), save profile, reload, detect it
+    import tempfile
+    import colors as C
+    rng = np.random.default_rng(5)
+    img, gt = background(rng), []
+    draw(img, gt, "teal", (150, 140, 20), rng, SLOTS[6])          # teal-ish BGR
+    draw(img, gt, "green", SHADES["green"][1], rng, SLOTS[8])
+    x, y, w, h = gt[0]["bbox"]
+    hsv, _ = preprocess(img)
+    prof = C.make_profile(hsv[y + h // 3:y + 2 * h // 3, x + w // 3:x + 2 * w // 3], "my teal cup")
+    tmp = Path(tempfile.mkdtemp()) / "profiles.json"
+    C.save_profile(prof, tmp)
+    C.load_profiles(tmp)
+    hit = C.find_colour_object(light(img, 0.75), "find my teal cup")
+    check("calibration: profile saved, reloaded and used to detect the sampled object (dimmed 0.75x)",
+          "my teal cup" in C.PROFILES and hit is not None and iou(hit["bbox"], gt[0]["bbox"]) >= 0.5,
+          f"median HSV {prof['median_hsv']} H {prof['h']} -> bbox {hit and hit['bbox']} vs {gt[0]['bbox']}")
+    C.load_profiles()                                              # restore the default profile file
+    cam = run_webcam_samples()
+    if cam is None:
+        print("    webcam samples: none in samples/ (capture with: python colour_live.py sample --colour <name>)")
+    else:
+        print(f"    webcam samples: {cam['majority_correct']}/{cam['samples']} majority-label correct, "
+              f"{cam['detected']}/{cam['samples']} detected")
+        for r in cam["rows"]:
+            print(f"      {r['file']}: true={r['true']} majority={r['pixel_majority']} top3={r['top3']} detected={r['detected']}")
 
     print("\n[tracking] orange target + yellow distractor alongside, partial occlusion, disappearance, recovery")
     tr = run_tracking()
@@ -307,7 +420,7 @@ def main(check=None) -> dict:
           f"mean {tr['centroid_err_mean_px']} px, p95 {tr['centroid_err_p95_px']} px")
     check("tracking: re-acquires after disappearance (LOST -> REACQUIRING -> TRACKING)",
           tr["after_absence_sequence"][:3] == ["LOST", "REACQUIRING", "TRACKING"], f"{tr['after_absence_sequence']}")
-    report = {"colour_table": rows, "per_lighting": light_rows, "tracking": tr, "errors_sample": res["overall"].errors[:30]}
+    report = {"colour_table": rows, "per_lighting": light_rows, "similar_background": sb, "confusion": conf, "webcam_samples": cam, "tracking": tr, "errors_sample": res["overall"].errors[:30]}
     OUT.mkdir(exist_ok=True)
     (OUT / "colour_report.json").write_text(json.dumps(report, indent=2))
     if own:

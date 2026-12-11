@@ -19,7 +19,7 @@ from typing import Optional
 import cv2
 import numpy as np
 
-from colors import parse_colour
+from colors import SHADE_SIBLINGS, parse_colour
 from grounder import AsyncGrounder, GroundingResult
 from segmenter_tracker import LOST, TRACKING, SegmenterTracker, geometry_or_none
 
@@ -48,7 +48,10 @@ class VisionPipeline:
             self.description = description
             self.tracker.reset()
             parsed = parse_colour(description)            # e.g. "dark blue bottle" -> colour prior
-            self.tracker.set_colour_prior(parsed[1] + parsed[2] if parsed else None)
+            prior = None
+            if parsed:                              # prompt shade + its shadow/highlight siblings
+                prior = sorted(set(parsed[1]) | {x for n in parsed[1] for x in SHADE_SIBLINGS.get(n, [])})
+            self.tracker.set_colour_prior(prior)
             self._pending.clear()
             self._last_submit_wall = -math.inf
             self._last_ground_frame_ts = None

@@ -1,6 +1,6 @@
 {
-  "passed": 67,
-  "total": 67,
+  "passed": 68,
+  "total": 70,
   "benchmark": {
     "cpu": "arm",
     "python": "3.13.9",
@@ -11,33 +11,11 @@
         "input": "640x480",
         "work_width": 640,
         "frames": 600,
-        "avg_latency_ms": 6.409,
-        "p95_latency_ms": 20.086,
-        "max_latency_ms": 21.528,
-        "sustained_fps": 156.0,
-        "fps_at_p95": 49.8,
-        "status_counts": {
-          "TRACKING": 467,
-          "REACQUIRING": 37,
-          "LOST": 96
-        },
-        "warmup_s": 1.25,
-        "api_latency_ms_separate": {
-          "backend": "mock (simulated 0.8 s)",
-          "requests": 3,
-          "avg": 831.9
-        },
-        "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"
-      },
-      {
-        "input": "1280x720",
-        "work_width": 640,
-        "frames": 600,
-        "avg_latency_ms": 5.248,
-        "p95_latency_ms": 15.533,
-        "max_latency_ms": 18.382,
-        "sustained_fps": 190.5,
-        "fps_at_p95": 64.4,
+        "avg_latency_ms": 7.215,
+        "p95_latency_ms": 21.399,
+        "max_latency_ms": 108.271,
+        "sustained_fps": 138.6,
+        "fps_at_p95": 46.7,
         "status_counts": {
           "TRACKING": 467,
           "REACQUIRING": 37,
@@ -46,8 +24,30 @@
         "warmup_s": 1.28,
         "api_latency_ms_separate": {
           "backend": "mock (simulated 0.8 s)",
+          "requests": 4,
+          "avg": 832.3
+        },
+        "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"
+      },
+      {
+        "input": "1280x720",
+        "work_width": 640,
+        "frames": 600,
+        "avg_latency_ms": 5.838,
+        "p95_latency_ms": 16.713,
+        "max_latency_ms": 24.152,
+        "sustained_fps": 171.3,
+        "fps_at_p95": 59.8,
+        "status_counts": {
+          "TRACKING": 467,
+          "REACQUIRING": 37,
+          "LOST": 96
+        },
+        "warmup_s": 1.23,
+        "api_latency_ms_separate": {
+          "backend": "mock (simulated 0.8 s)",
           "requests": 3,
-          "avg": 823.9
+          "avg": 829.6
         },
         "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"
       }
@@ -55,21 +55,21 @@
   },
   "colour_summary": {
     "colour": "ALL",
-    "TP": 624,
-    "FP": 9,
-    "FN": 48,
-    "TN": 55,
-    "precision": 0.986,
-    "recall": 0.929,
-    "false_positive_rate_absent": 0.018,
-    "pixel_precision": 1.0,
-    "pixel_recall": 0.991
+    "TP": 780,
+    "FP": 36,
+    "FN": 156,
+    "TN": 106,
+    "precision": 0.956,
+    "recall": 0.833,
+    "false_positive_rate_absent": 0.054,
+    "pixel_precision": 0.992,
+    "pixel_recall": 0.98
   },
   "tracking_colour": {
     "frames": 210,
     "first_tracking": 10,
-    "centroid_err_mean_px": 0.06,
-    "centroid_err_p95_px": 0.29,
+    "centroid_err_mean_px": 0.05,
+    "centroid_err_p95_px": 0.28,
     "frames_locked_on_distractor": 0,
     "hallucinated_absent_frames": 0,
     "occlusion_frames_with_mask": "20/20",
@@ -198,17 +198,17 @@
     {
       "name": "--video: centroid accuracy (TRACKING frames)",
       "ok": true,
-      "detail": "n=164 mean=0.23px p95=0.40px max=0.77px"
+      "detail": "n=164 mean=0.30px p95=0.54px max=0.92px"
     },
     {
       "name": "--video: orientation accuracy",
       "ok": true,
-      "detail": "mean=0.12 deg p95=0.31 deg"
+      "detail": "mean=0.17 deg p95=0.40 deg"
     },
     {
       "name": "--video: area accuracy",
       "ok": true,
-      "detail": "mean area error=2.89%"
+      "detail": "mean area error=2.78%"
     },
     {
       "name": "--video: target visible but not tracked (after lock, excl. re-entry)",
@@ -243,17 +243,17 @@
     {
       "name": "--live dir: centroid accuracy (TRACKING frames)",
       "ok": true,
-      "detail": "n=164 mean=0.19px p95=0.27px max=0.36px"
+      "detail": "n=164 mean=0.24px p95=0.42px max=1.01px"
     },
     {
       "name": "--live dir: orientation accuracy",
       "ok": true,
-      "detail": "mean=0.05 deg p95=0.12 deg"
+      "detail": "mean=0.08 deg p95=0.22 deg"
     },
     {
       "name": "--live dir: area accuracy",
       "ok": true,
-      "detail": "mean area error=6.64%"
+      "detail": "mean area error=4.02%"
     },
     {
       "name": "--live dir: target visible but not tracked (after lock, excl. re-entry)",
@@ -273,7 +273,7 @@
     {
       "name": "API openai: request/auth/parse -> box around target",
       "ok": true,
-      "detail": "path=/v1/chat/completions box=(266, 264, 108, 44) centre err=0.7px"
+      "detail": "path=/v1/chat/completions box=(265, 264, 109, 45) centre err=0.6px"
     },
     {
       "name": "API openai: absent object -> found=false",
@@ -283,7 +283,7 @@
     {
       "name": "API gemini: request/auth/parse -> box around target",
       "ok": true,
-      "detail": "path=/v1beta/models/fake-vlm:generateContent box=(266, 264, 108, 44) centre err=0.7px"
+      "detail": "path=/v1beta/models/fake-vlm:generateContent box=(265, 264, 109, 45) centre err=0.6px"
     },
     {
       "name": "API gemini: absent object -> found=false",
@@ -308,7 +308,7 @@
     {
       "name": "async submit returns immediately; connection error is contained (found=false, no crash)",
       "ok": true,
-      "detail": "submit 0.11 ms, result raw='error: URLError: <urlopen error [Errno 61] Connect'"
+      "detail": "submit 0.15 ms, result raw='error: URLError: <urlopen error [Errno 61] Connect'"
     },
     {
       "name": "parse_box_response: prose-wrapped JSON, 0-1000 [ymin,xmin,ymax,xmax] -> px [x,y,w,h]",
@@ -363,22 +363,37 @@
     {
       "name": "colour: overall precision >= 0.90",
       "ok": true,
-      "detail": "0.986"
+      "detail": "0.956"
     },
     {
       "name": "colour: overall recall >= 0.85",
-      "ok": true,
-      "detail": "0.929"
+      "ok": false,
+      "detail": "0.833"
     },
     {
       "name": "colour: absent-colour false-positive rate <= 0.10",
       "ok": true,
-      "detail": "0.018"
+      "detail": "0.054"
+    },
+    {
+      "name": "colour: similar-shade backgrounds - precision >= 0.90 (misses allowed, wrong objects not)",
+      "ok": true,
+      "detail": "P=0.926 R=0.595"
     },
     {
       "name": "colour: normal lighting precision & recall >= 0.95",
+      "ok": false,
+      "detail": "P=0.991 R=0.897"
+    },
+    {
+      "name": "colour: confusion-matrix accuracy >= 0.90 (all lighting conditions)",
       "ok": true,
-      "detail": "P=1.0 R=1.0"
+      "detail": "0.931"
+    },
+    {
+      "name": "calibration: profile saved, reloaded and used to detect the sampled object (dimmed 0.75x)",
+      "ok": true,
+      "detail": "median HSV [95.0, 227.0, 198.0] H [[90, 100]] -> bbox (151, 163, 79, 76) vs (149, 159, 82, 82)"
     },
     {
       "name": "tracking: never locks onto the look-alike distractor",
@@ -393,7 +408,7 @@
     {
       "name": "tracking: centroid error mean < 3 px",
       "ok": true,
-      "detail": "mean 0.06 px, p95 0.29 px"
+      "detail": "mean 0.05 px, p95 0.28 px"
     },
     {
       "name": "tracking: re-acquires after disappearance (LOST -> REACQUIRING -> TRACKING)",
@@ -408,12 +423,12 @@
     {
       "name": "benchmark 640x480: >= 15 FPS (avg and p95)",
       "ok": true,
-      "detail": "avg 6.409 ms, p95 20.086 ms, sustained 156.0 FPS, FPS@p95 49.8, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
+      "detail": "avg 7.215 ms, p95 21.399 ms, sustained 138.6 FPS, FPS@p95 46.7, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
     },
     {
       "name": "benchmark 1280x720: >= 15 FPS (avg and p95)",
       "ok": true,
-      "detail": "avg 5.248 ms, p95 15.533 ms, sustained 190.5 FPS, FPS@p95 64.4, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
+      "detail": "avg 5.838 ms, p95 16.713 ms, sustained 171.3 FPS, FPS@p95 59.8, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
     }
   ]
 }
