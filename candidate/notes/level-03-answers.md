@@ -11,3 +11,4 @@
 
 4. **Live API Readiness**:
    The evaluator can set `VISION_API_URL`, `VISION_API_KEY`, `VISION_MODEL`, and `VISION_API_PROVIDER` (`openai` or `gemini`, or copy `candidate/vision/.env.example` to `.env`) and run `python candidate/vision/runner.py --prompt "<description>" --video <file>` or `--live <camera|frame_dir|stream>` with zero code changes. An edge case that can still challenge the local tracker is a target whose color/luminance closely matches the background under rapid lighting shifts—though periodic async VLM keyframe re-syncs mitigate long-term drift.
+
