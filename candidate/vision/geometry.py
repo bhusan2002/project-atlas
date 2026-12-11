@@ -35,6 +35,7 @@ def select_component(
     max_jump_px: Optional[float] = None,
     area_ratio: tuple[float, float] = (0.33, 3.0),
     min_area: int = 30,
+    conf_map: Optional[np.ndarray] = None,
 ) -> Optional[np.ndarray]:
     """
     Pick the best connected component.
@@ -42,6 +43,9 @@ def select_component(
       - If `ref_area` is given, rejects components whose area ratio leaves `area_ratio` (spikes).
       - If `predicted_xy` and `max_jump_px` are given, rejects components farther than
         `max_jump_px` (impossible teleports), and prefers the closest one; otherwise the largest.
+    If `conf_map` (uint8 per-pixel colour confidence, e.g. back-projection) is given, candidates
+    are ranked by  colour confidence + size similarity to `ref_area` - normalized distance,
+    so a nearby object of a slightly different colour loses to the true target.
     Returns a uint8 {0,255} mask of the chosen component, or None if nothing is acceptable.
     """
     n, labels, stats, cents = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -53,7 +57,19 @@ def select_component(
         if ref_area and not (area_ratio[0] <= area / ref_area <= area_ratio[1]):
             continue
         cx, cy = cents[i]
-        if predicted_xy is not None:
+        if conf_map is not None:
+            x, y, w, h = stats[i, :4]
+            sub = labels[y:y + h, x:x + w] == i
+            colour_conf = float(conf_map[y:y + h, x:x + w][sub].mean()) / 255.0
+            size_sim = 1.0 - min(1.0, abs(math.log(area / ref_area))) if ref_area else 0.5
+            dist = 0.0
+            if predicted_xy is not None:
+                d = math.hypot(cx - predicted_xy[0], cy - predicted_xy[1])
+                if max_jump_px is not None and d > max_jump_px:
+                    continue
+                dist = d / (max_jump_px or math.hypot(*mask.shape[:2]))
+            score = 1.0 * colour_conf + 0.5 * size_sim - 1.0 * dist
+        elif predicted_xy is not None:
             d = math.hypot(cx - predicted_xy[0], cy - predicted_xy[1])
             if max_jump_px is not None and d > max_jump_px:
                 continue

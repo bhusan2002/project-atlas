@@ -269,6 +269,18 @@ def test_api_adapter() -> None:
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen["calls"] = seen.get("calls", 0) + 1
+            if "/fail500" in self.path and seen["calls"] % 2 == 1:      # transient error -> must retry
+                self.send_response(503)
+                self.end_headers()
+                return
+            if "/echo401" in self.path:                                   # server echoes the key back
+                data = json.dumps({"error": f"bad key {self.headers.get('Authorization')}"}).encode()
+                self.send_response(401)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             gemini = ":generateContent" in self.path
             seen["auth"] = self.headers.get("x-goog-api-key") if gemini else self.headers.get("Authorization")
             seen["path"] = self.path
@@ -313,6 +325,20 @@ def test_api_adapter() -> None:
                   f"path={seen.get('path')} box={box} centre err={math.hypot(cx - truth[0], cy - truth[1]):.1f}px")
             found2, _, _, _ = g.ground(frame, "the purple umbrella")
             check(f"API {fmt}: absent object -> found=false", not found2)
+        # transient HTTP 503 -> retried once -> success
+        os.environ.update({"VISION_API_URL": f"http://127.0.0.1:{port}/fail500/v1", "VISION_API_FORMAT": "openai"})
+        seen["calls"] = 0
+        found, box, _, _ = ApiGrounder().ground(frame, "the red rectangular block")
+        check("API: transient HTTP 503 is retried and then succeeds", found and seen["calls"] == 2, f"calls={seen['calls']}")
+        # HTTP 401 whose body echoes the key: error is raised, key is redacted
+        os.environ.update({"VISION_API_URL": f"http://127.0.0.1:{port}/echo401/v1"})
+        try:
+            ApiGrounder().ground(frame, "the red rectangular block")
+            msg = "no error raised"
+        except RuntimeError as exc:
+            msg = str(exc)
+        check("API: HTTP 401 reported with the API key redacted", "HTTP 401" in msg and "test-key-not-real" not in msg, msg[:80])
+        check("API: repr() of the grounder hides the key", "test-key-not-real" not in repr(ApiGrounder()))
         # async wrapper never blocks the caller, and HTTP errors are contained
         os.environ.update({"VISION_API_URL": "http://127.0.0.1:9/v1", "VISION_API_FORMAT": "openai", "VISION_API_TIMEOUT": "2"})
         ag = AsyncGrounder(ApiGrounder())
@@ -338,6 +364,23 @@ def test_api_adapter() -> None:
     check("parse_box_response: prose-wrapped JSON, 0-1000 [ymin,xmin,ymax,xmax] -> px [x,y,w,h]",
           ok1[0] and ok1[1] == (128, 48, 128, 96), f"{ok1}")
     check("parse_box_response: garbage -> not found", parse_box_response("I cannot see it.", 640, 480)[0] is False)
+    from grounder import validate_response
+    cases = [
+        ('{"found": true, "box_norm": {"x": 0.25, "y": 0.5, "w": 0.1, "h": 0.2}, "confidence": 0.9, '
+         '"description": "red mug", "attributes": {"colour": "red"}}', True, "box_norm accepted"),
+        ('{"found": true, "box_2d": [100, 200, 1300, 400], "confidence": 0.9}', False, "out-of-range box rejected"),
+        ('{"found": true, "box_2d": [100, 200, 300, 400], "confidence": 0.1}', False, "low confidence rejected"),
+        ('{"found": true, "box_2d": [0, 0, 1000, 1000], "confidence": 0.9}', False, "whole-frame box rejected"),
+        ('{"found": true, "confidence": 0.9}', False, "found without box rejected"),
+        ('{"found": true, "box_2d": [100, 200', False, "truncated JSON rejected"),
+        ('{"found": false}', False, "explicit not-found"),
+    ]
+    for text, exp, name in cases:
+        v = validate_response(text, 640, 480)
+        check(f"validate_response: {name}", v["found"] == exp, f"error={v['error']} bbox={v['bbox']}")
+    v = validate_response(cases[0][0], 640, 480)
+    check("validate_response: description/attributes extracted, box_norm -> px", v["bbox"] == (160, 240, 64, 96)
+          and v["description"] == "red mug" and v["attributes"].get("colour") == "red", f"{v['bbox']} {v['description']}")
 
 
 # ============================================================================ 3. FPS benchmark
@@ -367,13 +410,17 @@ def bench(size: tuple[int, int], frames: int = 600) -> dict:
         lat.append((time.perf_counter() - t0) * 1000)
         statuses[rec["status"]] = statuses.get(rec["status"], 0) + 1
     elapsed = time.perf_counter() - t_start
+    api_lat = list(pipe.grounder.latencies_ms)
     pipe.close()
     lat = np.array(lat)
     return {"input": f"{size[0]}x{size[1]}", "work_width": pipe.work_width, "frames": frames,
             "avg_latency_ms": round(float(lat.mean()), 3), "p95_latency_ms": round(float(np.percentile(lat, 95)), 3),
             "max_latency_ms": round(float(lat.max()), 3), "sustained_fps": round(frames / elapsed, 1),
             "fps_at_p95": round(1000 / float(np.percentile(lat, 95)), 1), "status_counts": statuses,
-            "warmup_s": round(t_start - wall0, 2)}
+            "warmup_s": round(t_start - wall0, 2),
+            "api_latency_ms_separate": {"backend": "mock (simulated 0.8 s)", "requests": len(api_lat),
+                                        "avg": round(float(np.mean(api_lat)), 1) if api_lat else None},
+            "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"}
 
 
 def test_benchmark() -> dict:
@@ -395,10 +442,13 @@ if __name__ == "__main__":
     test_geometry()
     test_clip()
     test_api_adapter()
+    import test_colours
+    colour_report = test_colours.main(check)
     check("annotated.mp4 written and readable", cv2.VideoCapture(str(OUT / "annotated.mp4")).read()[0])
     bench_res = test_benchmark()
     passed = sum(ok for _, ok, _ in RESULTS)
     report = {"passed": passed, "total": len(RESULTS), "benchmark": bench_res,
+              "colour_summary": colour_report["colour_table"][-1], "tracking_colour": colour_report["tracking"],
               "checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in RESULTS]}
     (OUT / "benchmark.json").write_text(json.dumps(report, indent=2))
     print(f"\nSUMMARY: {passed}/{len(RESULTS)} checks passed -> {OUT / 'benchmark.json'}")

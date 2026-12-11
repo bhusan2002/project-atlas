@@ -1,6 +1,6 @@
 {
-  "passed": 48,
-  "total": 48,
+  "passed": 67,
+  "total": 67,
   "benchmark": {
     "cpu": "arm",
     "python": "3.13.9",
@@ -11,34 +11,72 @@
         "input": "640x480",
         "work_width": 640,
         "frames": 600,
-        "avg_latency_ms": 1.307,
-        "p95_latency_ms": 2.404,
-        "max_latency_ms": 5.213,
-        "sustained_fps": 764.9,
-        "fps_at_p95": 416.0,
+        "avg_latency_ms": 6.409,
+        "p95_latency_ms": 20.086,
+        "max_latency_ms": 21.528,
+        "sustained_fps": 156.0,
+        "fps_at_p95": 49.8,
         "status_counts": {
-          "TRACKING": 469,
-          "REACQUIRING": 35,
+          "TRACKING": 467,
+          "REACQUIRING": 37,
           "LOST": 96
         },
-        "warmup_s": 1.15
+        "warmup_s": 1.25,
+        "api_latency_ms_separate": {
+          "backend": "mock (simulated 0.8 s)",
+          "requests": 3,
+          "avg": 831.9
+        },
+        "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"
       },
       {
         "input": "1280x720",
         "work_width": 640,
         "frames": 600,
-        "avg_latency_ms": 1.199,
-        "p95_latency_ms": 1.902,
-        "max_latency_ms": 4.021,
-        "sustained_fps": 833.9,
-        "fps_at_p95": 525.9,
+        "avg_latency_ms": 5.248,
+        "p95_latency_ms": 15.533,
+        "max_latency_ms": 18.382,
+        "sustained_fps": 190.5,
+        "fps_at_p95": 64.4,
         "status_counts": {
-          "TRACKING": 469,
-          "REACQUIRING": 35,
+          "TRACKING": 467,
+          "REACQUIRING": 37,
           "LOST": 96
         },
-        "warmup_s": 1.14
+        "warmup_s": 1.28,
+        "api_latency_ms_separate": {
+          "backend": "mock (simulated 0.8 s)",
+          "requests": 3,
+          "avg": 823.9
+        },
+        "note": "per-frame latency = local segmentation/tracking only; grounding runs on a background thread"
       }
+    ]
+  },
+  "colour_summary": {
+    "colour": "ALL",
+    "TP": 624,
+    "FP": 9,
+    "FN": 48,
+    "TN": 55,
+    "precision": 0.986,
+    "recall": 0.929,
+    "false_positive_rate_absent": 0.018,
+    "pixel_precision": 1.0,
+    "pixel_recall": 0.991
+  },
+  "tracking_colour": {
+    "frames": 210,
+    "first_tracking": 10,
+    "centroid_err_mean_px": 0.06,
+    "centroid_err_p95_px": 0.29,
+    "frames_locked_on_distractor": 0,
+    "hallucinated_absent_frames": 0,
+    "occlusion_frames_with_mask": "20/20",
+    "after_absence_sequence": [
+      "LOST",
+      "REACQUIRING",
+      "TRACKING"
     ]
   },
   "checks": [
@@ -140,7 +178,7 @@
     {
       "name": "--video: startup LOST -> REACQUIRING -> TRACKING",
       "ok": true,
-      "detail": "first TRACKING at frame 32 (async grounding; frames before it were not blocked)"
+      "detail": "first TRACKING at frame 34 (async grounding; frames before it were not blocked)"
     },
     {
       "name": "--video: absent target -> area_px = 0 on every absent frame",
@@ -160,17 +198,17 @@
     {
       "name": "--video: centroid accuracy (TRACKING frames)",
       "ok": true,
-      "detail": "n=166 mean=0.29px p95=0.58px max=1.05px"
+      "detail": "n=164 mean=0.23px p95=0.40px max=0.77px"
     },
     {
       "name": "--video: orientation accuracy",
       "ok": true,
-      "detail": "mean=0.19 deg p95=0.54 deg"
+      "detail": "mean=0.12 deg p95=0.31 deg"
     },
     {
       "name": "--video: area accuracy",
       "ok": true,
-      "detail": "mean area error=3.64%"
+      "detail": "mean area error=2.89%"
     },
     {
       "name": "--video: target visible but not tracked (after lock, excl. re-entry)",
@@ -185,7 +223,7 @@
     {
       "name": "--live dir: startup LOST -> REACQUIRING -> TRACKING",
       "ok": true,
-      "detail": "first TRACKING at frame 32 (async grounding; frames before it were not blocked)"
+      "detail": "first TRACKING at frame 34 (async grounding; frames before it were not blocked)"
     },
     {
       "name": "--live dir: absent target -> area_px = 0 on every absent frame",
@@ -205,17 +243,17 @@
     {
       "name": "--live dir: centroid accuracy (TRACKING frames)",
       "ok": true,
-      "detail": "n=166 mean=0.19px p95=0.28px max=0.38px"
+      "detail": "n=164 mean=0.19px p95=0.27px max=0.36px"
     },
     {
       "name": "--live dir: orientation accuracy",
       "ok": true,
-      "detail": "mean=0.04 deg p95=0.12 deg"
+      "detail": "mean=0.05 deg p95=0.12 deg"
     },
     {
       "name": "--live dir: area accuracy",
       "ok": true,
-      "detail": "mean area error=6.67%"
+      "detail": "mean area error=6.64%"
     },
     {
       "name": "--live dir: target visible but not tracked (after lock, excl. re-entry)",
@@ -235,7 +273,7 @@
     {
       "name": "API openai: request/auth/parse -> box around target",
       "ok": true,
-      "detail": "path=/v1/chat/completions box=(264, 264, 110, 44) centre err=1.2px"
+      "detail": "path=/v1/chat/completions box=(266, 264, 108, 44) centre err=0.7px"
     },
     {
       "name": "API openai: absent object -> found=false",
@@ -245,7 +283,7 @@
     {
       "name": "API gemini: request/auth/parse -> box around target",
       "ok": true,
-      "detail": "path=/v1beta/models/fake-vlm:generateContent box=(264, 264, 110, 44) centre err=1.2px"
+      "detail": "path=/v1beta/models/fake-vlm:generateContent box=(266, 264, 108, 44) centre err=0.7px"
     },
     {
       "name": "API gemini: absent object -> found=false",
@@ -253,9 +291,24 @@
       "detail": ""
     },
     {
+      "name": "API: transient HTTP 503 is retried and then succeeds",
+      "ok": true,
+      "detail": "calls=2"
+    },
+    {
+      "name": "API: HTTP 401 reported with the API key redacted",
+      "ok": true,
+      "detail": "HTTP 401: {\"error\": \"bad key Bearer ***\"}"
+    },
+    {
+      "name": "API: repr() of the grounder hides the key",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "async submit returns immediately; connection error is contained (found=false, no crash)",
       "ok": true,
-      "detail": "submit 0.10 ms, result raw='error: <urlopen error [Errno 61] Connection refuse'"
+      "detail": "submit 0.11 ms, result raw='error: URLError: <urlopen error [Errno 61] Connect'"
     },
     {
       "name": "parse_box_response: prose-wrapped JSON, 0-1000 [ymin,xmin,ymax,xmax] -> px [x,y,w,h]",
@@ -268,6 +321,86 @@
       "detail": ""
     },
     {
+      "name": "validate_response: box_norm accepted",
+      "ok": true,
+      "detail": "error=None bbox=(160, 240, 64, 96)"
+    },
+    {
+      "name": "validate_response: out-of-range box rejected",
+      "ok": true,
+      "detail": "error=box_2d out of range bbox=None"
+    },
+    {
+      "name": "validate_response: low confidence rejected",
+      "ok": true,
+      "detail": "error=confidence 0.10 below 0.35 bbox=None"
+    },
+    {
+      "name": "validate_response: whole-frame box rejected",
+      "ok": true,
+      "detail": "error=box covers the whole frame bbox=None"
+    },
+    {
+      "name": "validate_response: found without box rejected",
+      "ok": true,
+      "detail": "error=found=true but no valid box bbox=None"
+    },
+    {
+      "name": "validate_response: truncated JSON rejected",
+      "ok": true,
+      "detail": "error=no JSON object in reply bbox=None"
+    },
+    {
+      "name": "validate_response: explicit not-found",
+      "ok": true,
+      "detail": "error=None bbox=None"
+    },
+    {
+      "name": "validate_response: description/attributes extracted, box_norm -> px",
+      "ok": true,
+      "detail": "(160, 240, 64, 96) red mug"
+    },
+    {
+      "name": "colour: overall precision >= 0.90",
+      "ok": true,
+      "detail": "0.986"
+    },
+    {
+      "name": "colour: overall recall >= 0.85",
+      "ok": true,
+      "detail": "0.929"
+    },
+    {
+      "name": "colour: absent-colour false-positive rate <= 0.10",
+      "ok": true,
+      "detail": "0.018"
+    },
+    {
+      "name": "colour: normal lighting precision & recall >= 0.95",
+      "ok": true,
+      "detail": "P=1.0 R=1.0"
+    },
+    {
+      "name": "tracking: never locks onto the look-alike distractor",
+      "ok": true,
+      "detail": "0 frames"
+    },
+    {
+      "name": "tracking: no mask while target absent",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tracking: centroid error mean < 3 px",
+      "ok": true,
+      "detail": "mean 0.06 px, p95 0.29 px"
+    },
+    {
+      "name": "tracking: re-acquires after disappearance (LOST -> REACQUIRING -> TRACKING)",
+      "ok": true,
+      "detail": "['LOST', 'REACQUIRING', 'TRACKING']"
+    },
+    {
       "name": "annotated.mp4 written and readable",
       "ok": true,
       "detail": ""
@@ -275,12 +408,12 @@
     {
       "name": "benchmark 640x480: >= 15 FPS (avg and p95)",
       "ok": true,
-      "detail": "avg 1.307 ms, p95 2.404 ms, sustained 764.9 FPS, FPS@p95 416.0, statuses {'TRACKING': 469, 'REACQUIRING': 35, 'LOST': 96}"
+      "detail": "avg 6.409 ms, p95 20.086 ms, sustained 156.0 FPS, FPS@p95 49.8, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
     },
     {
       "name": "benchmark 1280x720: >= 15 FPS (avg and p95)",
       "ok": true,
-      "detail": "avg 1.199 ms, p95 1.902 ms, sustained 833.9 FPS, FPS@p95 525.9, statuses {'TRACKING': 469, 'REACQUIRING': 35, 'LOST': 96}"
+      "detail": "avg 5.248 ms, p95 15.533 ms, sustained 190.5 FPS, FPS@p95 64.4, statuses {'TRACKING': 467, 'REACQUIRING': 37, 'LOST': 96}"
     }
   ]
 }

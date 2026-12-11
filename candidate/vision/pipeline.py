@@ -19,6 +19,7 @@ from typing import Optional
 import cv2
 import numpy as np
 
+from colors import parse_colour
 from grounder import AsyncGrounder, GroundingResult
 from segmenter_tracker import LOST, TRACKING, SegmenterTracker, geometry_or_none
 
@@ -46,6 +47,8 @@ class VisionPipeline:
         if description != self.description:
             self.description = description
             self.tracker.reset()
+            parsed = parse_colour(description)            # e.g. "dark blue bottle" -> colour prior
+            self.tracker.set_colour_prior(parsed[1] + parsed[2] if parsed else None)
             self._pending.clear()
             self._last_submit_wall = -math.inf
             self._last_ground_frame_ts = None
@@ -56,8 +59,8 @@ class VisionPipeline:
         self._last_ground_wall = time.perf_counter()
         key = self._pending.pop(res.frame_ts_ms, None)
         self._pending.clear()
-        if res.raw.startswith("error"):
-            return                              # API failure: keep tracking, retry later
+        if res.raw.startswith(("error", "invalid")):
+            return                              # API failure / invalid reply: keep current state, retry later
         self._last_ground_frame_ts = res.frame_ts_ms
         if not res.found:
             self.tracker.mark_absent()
@@ -148,6 +151,9 @@ class VisionPipeline:
         rec["fps_instant"] = round(1.0 / interval, 2) if interval else round(1000.0 / max(latency_ms, 1e-3), 2)
         rec["vlm_sync_age_ms"] = None if self._last_ground_frame_ts is None else round(timestamp_ms - self._last_ground_frame_ts, 1)
         rec["vlm_busy"] = self.grounder.busy
+        g = self.last_grounding
+        rec["vlm_latency_ms"] = None if g is None else round(g.latency_ms, 1)   # API latency, separate from local
+        rec["vlm_found"] = None if g is None else g.found
         return rec
 
     def close(self) -> None:

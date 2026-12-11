@@ -23,6 +23,7 @@ from typing import Optional
 import cv2
 import numpy as np
 
+from colors import brightness_gain, classify, label_mask, to_hsv
 from geometry import clean_mask, mask_geometry, select_component
 
 TRACKING, REACQUIRING, LOST = "TRACKING", "REACQUIRING", "LOST"
@@ -49,6 +50,9 @@ def _clip_box(x, y, w, h, W, H):
     x0, y0 = max(0, int(x)), max(0, int(y))
     x1, y1 = min(W, int(x + w)), min(H, int(y + h))
     return x0, y0, max(0, x1 - x0), max(0, y1 - y0)
+
+
+_K_PRIOR = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
 
 def grabcut_mask(frame: np.ndarray, box: tuple[int, int, int, int], iters: int = 4, max_side: int = 200) -> np.ndarray:
@@ -101,6 +105,17 @@ class SegmenterTracker:
         self.hits = 0
         self.misses = 0
         self.absent_hint = False       # grounder said "not found"
+        # colour prior from the prompt (e.g. "dark blue"): kept across reset() by set_colour_prior
+        self.colour_labels = getattr(self, "colour_labels", None)
+
+    def set_colour_prior(self, labels: Optional[list[str]]) -> None:
+        """Named-colour labels from the prompt; pixels outside them get down-weighted (x0.4)."""
+        self.colour_labels = list(labels) if labels else None
+
+    @staticmethod
+    def frame_gain(frame: np.ndarray) -> float:
+        """Brightness-normalization gain of the whole frame (cheap: 1/64 subsample)."""
+        return brightness_gain(cv2.cvtColor(np.ascontiguousarray(frame[::8, ::8]), cv2.COLOR_BGR2HSV))
 
     @property
     def has_model(self) -> bool:
@@ -126,7 +141,7 @@ class SegmenterTracker:
     def init_from_box(self, keyframe: np.ndarray, box: tuple[int, int, int, int], current: np.ndarray) -> np.ndarray:
         """Build/refresh the colour model from GrabCut on the grounded keyframe."""
         mask = grabcut_mask(keyframe, box)
-        hsv = cv2.cvtColor(keyframe, cv2.COLOR_BGR2HSV)
+        hsv, _ = to_hsv(keyframe, self.frame_gain(keyframe))   # lighting-normalized model
         new_hist = self._ratio_hist(hsv, mask, box)
         area = float(cv2.countNonZero(mask))
         x, y, w, h = box
@@ -176,12 +191,18 @@ class SegmenterTracker:
 
         if ww < 4 or wh < 4:
             return self._miss()
-        hsv = cv2.cvtColor(frame[wy:wy + wh, wx:wx + ww], cv2.COLOR_BGR2HSV)
+        hsv, _ = to_hsv(frame[wy:wy + wh, wx:wx + ww], self.frame_gain(frame))
         bp = back_project(hsv, self.hist)
+        if self.colour_labels:
+            # colour prior: keep full weight where the pixel has the prompt's named colour
+            cm = label_mask(classify(hsv), self.colour_labels)
+            cm = cv2.dilate(cm, _K_PRIOR)                  # tolerate edges / small highlights
+            bp = np.where(cm > 0, bp, (bp.astype(np.uint16) * 2 // 5).astype(np.uint8))
         bp = cv2.GaussianBlur(bp, (5, 5), 0)
         _, raw = cv2.threshold(bp, self.bp_threshold, 255, cv2.THRESH_BINARY)
+        # candidate choice: colour confidence (mean back-projection) + size similarity + proximity
         comp = select_component(clean_mask(raw), predicted, self.ref_area, max_jump, self.area_ratio,
-                                min_area=max(30, int(0.15 * (self.ref_area or 0))))
+                                min_area=max(30, int(0.15 * (self.ref_area or 0))), conf_map=bp)
         if comp is None:
             return self._miss()
 
