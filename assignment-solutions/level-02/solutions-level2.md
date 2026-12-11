@@ -8,33 +8,32 @@
 
 ## Baseline (Pre-Optimization)
 Captured via `npm run benchmark -- --scenario baseline,obstacle_barrier,obstacle_pillar_shifted,obstacle_inner_block,efficiency_corridor,soak_test_fault --runs 2 --save-baseline`:
-- `avgTime = 6.7925s`
-- `avgJoint = 9.8226rad`
-- `avgPath = 2.0099m`
-- `avgCmds = 9.5`
-- `pass = 12/12` (100%, 0 collisions)
+- `avgTime = 6.7925s`, `avgJoint = 9.8226rad`, `avgPath = 2.0099m`, `avgCmds = 9.5`, `pass = 12/12` (`0` collisions)
 
 ---
 
-## Step-by-Step Plan
+## Step-by-Step Execution Log
 
 ### Step 1 — Save Pre-Optimization Baseline
-- **What:** Capture Level 1 metrics across all 6 scenarios in `candidate/experiments/baseline_metrics.json`.
+- **What:** Captured Level 1 metrics across all 6 scenarios in `candidate/experiments/baseline_metrics.json`.
 - **Status:** Done
 
 ### Step 2 — Optimize Movement & Efficiency (Part B)
-- **What:** Optimize `candidate/strategies/motionPlanner.js` and `candidate/controller/missionController.js`:
-  - Use `speedScale: 1.0` (legal maximum) for transit and calibrated high-speed approach/retract.
-  - Minimize `commandCount` (each move adds `0.15s` dispatch/settle overhead) by trimming unnecessary hover/retract height and eliminating redundant intermediate moves when `checkCollision` confirms direct segments are clear.
-  - Score IK branches and path candidates by **actual segment motion time** (`max_i(|dq_i| / v_max_i)`) rather than only Euclidean joint distance.
-- **Files Updated:** `candidate/strategies/motionPlanner.js`, `candidate/controller/missionController.js`
-- **Status:** In Progress
+- **What:** Optimized `candidate/strategies/motionPlanner.js` and `candidate/controller/missionController.js`:
+  - Added `jointTimeCost` using `ROBOT_MODEL.joints[i].maxVelocity` (`packages/robot-model/index.js`) so IK branches and via-points minimize actual simulated move time.
+  - Raised `speedScale` to `1.0` (legal maximum).
+  - Tightened safe hover/lift clearances (`+0.09m` pre-grasp, `+0.07m` lift, `+0.08m` pre-place) and removed the redundant post-release retract move.
+- **Measured Result (`--compare-baseline`):**
+  - `avgTime = 5.132s` (`+24.45%` faster), `avgJoint = 9.7837rad` (`+0.40%`), `avgPath = 1.9125m` (`+4.85%`), `avgCmds = 8.5` (`+10.53%`), `pass = 12/12` (`0` collisions).
+- **Files Created / Updated:** `candidate/strategies/motionPlanner.js`, `candidate/controller/missionController.js`, `candidate/experiments/OPTIMIZATION_NOTES.md`
+- **Status:** Done
 
 ### Step 3 — Build Persistent Black Box Handover (Part A)
-- **What:** Read all 7 files in `assessment/level-02/shift-records/` and cross-check against `packages/` source code, then build `candidate/black-box/store.js` + persisted handover data.
-- **Status:** Pending
+- **What:** Inspected all 7 shift records in `assessment/level-02/shift-records/` and cross-checked against `packages/`, then built a persistent handover separating verified facts (`VF-01`..`VF-07`) from outdated/contradicted claims (`OF-01`..`OF-03`) with citations (`MC-412`, `REC-02`, `REC-06`, `packages/`).
+- **Files Created / Updated:** `candidate/black-box/handover.json`, `candidate/black-box/handover.md`, `candidate/black-box/store.js`
+- **Status:** Done
 
 ### Step 4 — Validate Level 2 & Complete Questionnaire
-- **What:** Run `npm run validate -- --level 2` and save `candidate/notes/level-02-answers.md`.
-- **Status:** Pending
-
+- **What:** Ran `npm run validate -- --level 2` (all 9 checks passed, `results.json` updated) and wrote `candidate/notes/level-02-answers.md`.
+- **Files Created / Updated:** `assessment/results.json`, `candidate/notes/level-02-answers.md`
+- **Status:** Done

@@ -96,7 +96,7 @@ export function selectCollisionFreeIK(tools, position, yaw = 0, seedJoints = nul
     return null;
   }
 
-  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxSpeed);
+  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxVelocity);
   const sorted = seedJoints
     ? [...ik.data.allSolutions].sort(
         (a, b) => jointTimeCost(seedJoints, a.joints, maxSpeeds) - jointTimeCost(seedJoints, b.joints, maxSpeeds),
@@ -177,7 +177,7 @@ function tryHeuristicViaPoints(tools, startJoints, goalJoints, env, safetyMargin
     if (q) viaConfigs.push(q);
   }
 
-  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxSpeed);
+  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxVelocity);
   const segmentCost = (a, b) => 0.15 + jointTimeCost(a, b, maxSpeeds);
 
   // 1-hop check: start -> via -> goal
