@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import re
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -205,6 +206,8 @@ class VisionGrounder:
         self.api_url = os.environ.get("VISION_API_URL", "https://api.openai.com/v1/chat/completions").strip()
         self.api_key = os.environ.get("VISION_API_KEY", "").strip()
         self.model = os.environ.get("VISION_MODEL", "gpt-4o-mini").strip()
+        ssl_verify = os.environ.get("VISION_SSL_VERIFY", "true").strip().lower()
+        self._ssl_ctx = ssl._create_unverified_context() if ssl_verify in {"0", "false", "no"} else None
         provider = os.environ.get("VISION_API_PROVIDER", "auto").strip().lower()
 
         if provider == "auto":
@@ -252,7 +255,7 @@ class VisionGrounder:
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s, context=self._ssl_ctx) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["choices"][0]["message"]["content"]
         return _extract_json_object(content)
@@ -286,7 +289,7 @@ class VisionGrounder:
             },
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s, context=self._ssl_ctx) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["candidates"][0]["content"]["parts"][0]["text"]
         return _extract_json_object(content)
