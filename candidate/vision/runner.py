@@ -30,8 +30,11 @@ from segmenter_tracker import SegmenterTracker, annotate_frame  # noqa: E402
 class VisionPipeline:
     """Stateful pipeline exposing `process_frame(frame, timestamp, description)`."""
 
-    def __init__(self, keyframe_interval: int = 45) -> None:
-        self.grounder = AsyncVisionGrounder(VisionGrounder())
+    def __init__(self, keyframe_interval: Optional[int] = None) -> None:
+        vg = VisionGrounder()
+        if keyframe_interval is None:
+            keyframe_interval = 45 if vg.provider == "mock" else 300
+        self.grounder = AsyncVisionGrounder(vg)
         self.tracker = SegmenterTracker(grounder=self.grounder, keyframe_interval=keyframe_interval)
 
     def process_frame(self, frame: np.ndarray, timestamp_ms: float, description: str) -> dict:

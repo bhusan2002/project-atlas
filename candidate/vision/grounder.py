@@ -220,7 +220,7 @@ class VisionGrounder:
         else:
             self.provider = provider
 
-    def _encode_jpeg_b64(self, frame: np.ndarray, max_width: int = 512) -> str:
+    def _encode_jpeg_b64(self, frame: np.ndarray, max_width: int = 384) -> str:
         h, w = frame.shape[:2]
         if w > max_width:
             scale = max_width / float(w)
