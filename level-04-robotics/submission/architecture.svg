@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <style>.box{fill:#f8fafc;stroke:#0f172a;stroke-width:2}.safe{fill:#fee2e2;stroke:#b91c1c;stroke-width:2}.net{stroke:#2563eb;stroke-width:4;fill:none}.power{stroke:#d97706;stroke-width:4;fill:none}.safety{stroke:#dc2626;stroke-width:5;fill:none;stroke-dasharray:12 7}.t{font:20px Arial;fill:#0f172a}.s{font:15px Arial;fill:#334155}.h{font:bold 28px Arial;fill:#0f172a}</style>
+  <text x="30" y="42" class="h">PROJECT ATLAS Level 4 - Integrated Welding Cell</text>
+  <rect x="40" y="100" width="240" height="120" rx="12" class="box"/><text x="65" y="140" class="t">Raspberry Pi CLI</text><text x="65" y="170" class="s">Supervisor only</text><text x="65" y="195" class="s">State machine + trace</text>
+  <rect x="480" y="80" width="250" height="150" rx="12" class="box"/><text x="510" y="120" class="t">Managed Cell Switch</text><text x="510" y="150" class="s">Dedicated VLAN</text><text x="510" y="178" class="s">Firewall / allowlist</text>
+  <rect x="890" y="70" width="270" height="140" rx="12" class="box"/><text x="915" y="110" class="t">FANUC R-30iB Plus</text><text x="915" y="140" class="s">UOP/PNS + TP programs</text><text x="915" y="165" class="s">or KAREL/socket</text>
+  <rect x="890" y="280" width="270" height="130" rx="12" class="box"/><text x="915" y="320" class="t">PLC + Track Drive</text><text x="915" y="350" class="s">Track motion owner</text><text x="915" y="375" class="s">Encoder, limits, STO</text>
+  <rect x="890" y="480" width="270" height="140" rx="12" class="box"/><text x="915" y="520" class="t">Migatronic Sigma</text><text x="915" y="550" class="s">RCI4 Anybus adapter</text><text x="915" y="575" class="s">16 B command / 19 B status</text>
+  <path d="M280 150 H480 M730 125 H890 M730 155 H820 V345 H890 M730 185 H790 V550 H890" class="net"/><text x="320" y="140" class="s">Ethernet</text><text x="750" y="112" class="s">EtherNet/IP</text>
+  <rect x="390" y="350" width="300" height="130" rx="12" class="safe"/><text x="430" y="390" class="t">Safety PLC / Relay</text><text x="430" y="420" class="s">Dual-channel E-stop + gate</text><text x="430" y="447" class="s">Robot stop, track STO, weld inhibit</text>
+  <path d="M540 350 V260 H1025 V280 M690 415 H810 V140 H890 M690 450 H820 V550 H890" class="safety"/>
+  <rect x="40" y="570" width="650" height="120" rx="12" class="box"/><text x="65" y="610" class="t">Power and EMC layer</text><text x="65" y="640" class="s">Rated disconnects/breakers, 24 VDC SELV, isolated Pi supply, PE/bonding, shielded Ethernet</text><text x="65" y="667" class="s">Segregate weld-power and signal cables; insulate torch bracket from robot wrist; controlled weld return</text>
+  <path d="M690 630 H840 V140 H890 M840 350 H890 M840 550 H890" class="power"/><text x="710" y="620" class="s">Power/PE</text>
+  <text x="40" y="730" class="s">Blue = standard communications | Red dashed = safety-rated chain | Orange = power/PE</text>
+</svg>
