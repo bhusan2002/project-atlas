@@ -271,7 +271,11 @@ class VisionGrounder:
                     ]
                 }
             ],
-            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 220},
+            "generationConfig": {
+                "temperature": 0.0,
+                "maxOutputTokens": 220,
+                "responseMimeType": "application/json",
+            },
         }
         req = urllib.request.Request(
             url,
@@ -300,12 +304,15 @@ class VisionGrounder:
                 raw = self._call_openai(b64, prompt)
         except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
             latency_ms = (time.perf_counter() - t0) * 1000.0
+            msg = f"grounder-error: {exc}"
+            if self.provider != "mock":
+                print(f"[VisionGrounder:{self.provider}] {msg}", flush=True)
             return GroundingResult(
                 found=False,
                 bbox_norm=(0.0, 0.0, 0.0, 0.0),
                 color_hint=None,
                 confidence=0.0,
-                notes=f"grounder-error: {exc}",
+                notes=msg,
                 provider=self.provider,
                 frame_idx=frame_idx,
                 timestamp_ms=timestamp_ms,
@@ -317,6 +324,13 @@ class VisionGrounder:
         bbox_norm = _clamp_bbox(raw.get("bbox_norm")) if found else (0.0, 0.0, 0.0, 0.0)
         if bbox_norm == (0.0, 0.0, 0.0, 0.0):
             found = False
+
+        if self.provider != "mock":
+            print(
+                f"[VisionGrounder:{self.provider}] frame={frame_idx} found={found} "
+                f"bbox={[round(v, 3) for v in bbox_norm]} latency={latency_ms:.0f}ms",
+                flush=True,
+            )
 
         return GroundingResult(
             found=found,
