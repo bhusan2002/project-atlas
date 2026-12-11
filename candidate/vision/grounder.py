@@ -72,8 +72,8 @@ def load_env_files() -> None:
 
 
 def _extract_json_object(text: str) -> dict[str, Any]:
-    """Parse JSON even if wrapped in markdown code fences."""
-    cleaned = text.strip()
+    """Parse JSON even if wrapped in markdown code fences or <think> tags."""
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
     if fence_match:
         cleaned = fence_match.group(1)
@@ -234,7 +234,7 @@ class VisionGrounder:
         payload = {
             "model": self.model,
             "temperature": 0.0,
-            "max_tokens": 220,
+            "max_tokens": 800,
             "messages": [
                 {"role": "system", "content": GROUNDING_SYSTEM_PROMPT},
                 {
