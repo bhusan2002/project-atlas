@@ -261,9 +261,6 @@ class VisionGrounder:
         url = self.api_url
         if "generativelanguage.googleapis.com" not in url:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        if "key=" not in url:
-            sep = "&" if "?" in url else "?"
-            url = f"{url}{sep}key={self.api_key}"
 
         payload = {
             "contents": [
@@ -279,7 +276,10 @@ class VisionGrounder:
         req = urllib.request.Request(
             url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "X-goog-api-key": self.api_key,
+            },
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:

@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+os.environ["VISION_API_PROVIDER"] = "mock"
 
 import cv2
 import numpy as np
