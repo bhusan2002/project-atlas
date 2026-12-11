@@ -1,0 +1,286 @@
+{
+  "passed": 48,
+  "total": 48,
+  "benchmark": {
+    "cpu": "arm",
+    "python": "3.13.9",
+    "opencv": "5.1.0",
+    "opencv_threads": 8,
+    "runs": [
+      {
+        "input": "640x480",
+        "work_width": 640,
+        "frames": 600,
+        "avg_latency_ms": 1.307,
+        "p95_latency_ms": 2.404,
+        "max_latency_ms": 5.213,
+        "sustained_fps": 764.9,
+        "fps_at_p95": 416.0,
+        "status_counts": {
+          "TRACKING": 469,
+          "REACQUIRING": 35,
+          "LOST": 96
+        },
+        "warmup_s": 1.15
+      },
+      {
+        "input": "1280x720",
+        "work_width": 640,
+        "frames": 600,
+        "avg_latency_ms": 1.199,
+        "p95_latency_ms": 1.902,
+        "max_latency_ms": 4.021,
+        "sustained_fps": 833.9,
+        "fps_at_p95": 525.9,
+        "status_counts": {
+          "TRACKING": 469,
+          "REACQUIRING": 35,
+          "LOST": 96
+        },
+        "warmup_s": 1.14
+      }
+    ]
+  },
+  "checks": [
+    {
+      "name": "rect c=(320.0,240.0) 160.0x60.0 @ +30 deg",
+      "ok": true,
+      "detail": "centroid err=0.088px area err=0.19% angle=29.98 (exp 30.0, err 0.020 deg)"
+    },
+    {
+      "name": "  tight bbox matches mask extent",
+      "ok": true,
+      "detail": "[236, 174, 168, 132]"
+    },
+    {
+      "name": "  normalized centroid in [0,1]",
+      "ok": true,
+      "detail": "[0.49922, 0.49896]"
+    },
+    {
+      "name": "rect c=(200.5,150.25) 120.0x40.0 @ -55 deg",
+      "ok": true,
+      "detail": "centroid err=0.082px area err=0.23% angle=-54.96 (exp -55.0, err 0.040 deg)"
+    },
+    {
+      "name": "  tight bbox matches mask extent",
+      "ok": true,
+      "detail": "[150, 90, 101, 121]"
+    },
+    {
+      "name": "  normalized centroid in [0,1]",
+      "ok": true,
+      "detail": "[0.31249, 0.31199]"
+    },
+    {
+      "name": "rect c=(400.0,300.0) 90.0x30.0 @ +90 deg",
+      "ok": true,
+      "detail": "centroid err=0.088px area err=0.00% angle=90.00 (exp 90.0, err 0.000 deg)"
+    },
+    {
+      "name": "  tight bbox matches mask extent",
+      "ok": true,
+      "detail": "[385, 255, 30, 90]"
+    },
+    {
+      "name": "  normalized centroid in [0,1]",
+      "ok": true,
+      "detail": "[0.62422, 0.62396]"
+    },
+    {
+      "name": "rect c=(321.0,241.0) 200.0x50.0 @ +0 deg",
+      "ok": true,
+      "detail": "centroid err=0.088px area err=0.00% angle=0.00 (exp 0.0, err 0.000 deg)"
+    },
+    {
+      "name": "  tight bbox matches mask extent",
+      "ok": true,
+      "detail": "[221, 216, 200, 50]"
+    },
+    {
+      "name": "  normalized centroid in [0,1]",
+      "ok": true,
+      "detail": "[0.50078, 0.50104]"
+    },
+    {
+      "name": "rect c=(250.0,260.0) 140.0x70.0 @ +75 deg",
+      "ok": true,
+      "detail": "centroid err=0.088px area err=0.35% angle=74.97 (exp 75.0, err 0.030 deg)"
+    },
+    {
+      "name": "  tight bbox matches mask extent",
+      "ok": true,
+      "detail": "[198, 183, 104, 154]"
+    },
+    {
+      "name": "  normalized centroid in [0,1]",
+      "ok": true,
+      "detail": "[0.38984, 0.54063]"
+    },
+    {
+      "name": "ellipse 200x80 @ -20 deg",
+      "ok": true,
+      "detail": "centroid=[299.99, 219.99] area err=1.76% angle=-20.02"
+    },
+    {
+      "name": "clean_mask + select_component removes speckle & distractor",
+      "ok": true,
+      "detail": "area 12786 vs 12787"
+    },
+    {
+      "name": "area-spike rejection (blob 6x smaller than reference is refused)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty mask -> geometry None",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "--video: startup LOST -> REACQUIRING -> TRACKING",
+      "ok": true,
+      "detail": "first TRACKING at frame 32 (async grounding; frames before it were not blocked)"
+    },
+    {
+      "name": "--video: absent target -> area_px = 0 on every absent frame",
+      "ok": true,
+      "detail": "hallucinated frames: []"
+    },
+    {
+      "name": "--video: absence reported as LOST",
+      "ok": true,
+      "detail": "32/40 absent frames LOST (rest = REACQUIRING grace)"
+    },
+    {
+      "name": "--video: re-entry LOST -> REACQUIRING -> TRACKING",
+      "ok": true,
+      "detail": "sequence ['LOST', 'REACQUIRING', 'TRACKING', 'REACQUIRING'], re-TRACKING 1 frames after re-entry"
+    },
+    {
+      "name": "--video: centroid accuracy (TRACKING frames)",
+      "ok": true,
+      "detail": "n=166 mean=0.29px p95=0.58px max=1.05px"
+    },
+    {
+      "name": "--video: orientation accuracy",
+      "ok": true,
+      "detail": "mean=0.19 deg p95=0.54 deg"
+    },
+    {
+      "name": "--video: area accuracy",
+      "ok": true,
+      "detail": "mean area error=3.64%"
+    },
+    {
+      "name": "--video: target visible but not tracked (after lock, excl. re-entry)",
+      "ok": true,
+      "detail": "1 frames"
+    },
+    {
+      "name": "--video: required JSONL fields present",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "name": "--live dir: startup LOST -> REACQUIRING -> TRACKING",
+      "ok": true,
+      "detail": "first TRACKING at frame 32 (async grounding; frames before it were not blocked)"
+    },
+    {
+      "name": "--live dir: absent target -> area_px = 0 on every absent frame",
+      "ok": true,
+      "detail": "hallucinated frames: []"
+    },
+    {
+      "name": "--live dir: absence reported as LOST",
+      "ok": true,
+      "detail": "32/40 absent frames LOST (rest = REACQUIRING grace)"
+    },
+    {
+      "name": "--live dir: re-entry LOST -> REACQUIRING -> TRACKING",
+      "ok": true,
+      "detail": "sequence ['LOST', 'REACQUIRING', 'TRACKING', 'REACQUIRING'], re-TRACKING 1 frames after re-entry"
+    },
+    {
+      "name": "--live dir: centroid accuracy (TRACKING frames)",
+      "ok": true,
+      "detail": "n=166 mean=0.19px p95=0.28px max=0.38px"
+    },
+    {
+      "name": "--live dir: orientation accuracy",
+      "ok": true,
+      "detail": "mean=0.04 deg p95=0.12 deg"
+    },
+    {
+      "name": "--live dir: area accuracy",
+      "ok": true,
+      "detail": "mean area error=6.67%"
+    },
+    {
+      "name": "--live dir: target visible but not tracked (after lock, excl. re-entry)",
+      "ok": true,
+      "detail": "1 frames"
+    },
+    {
+      "name": "--live dir: required JSONL fields present",
+      "ok": true,
+      "detail": "missing=[]"
+    },
+    {
+      "name": "prompt for an absent object -> LOST with area 0 on every frame",
+      "ok": true,
+      "detail": "3 grounding requests, all 'not found'"
+    },
+    {
+      "name": "API openai: request/auth/parse -> box around target",
+      "ok": true,
+      "detail": "path=/v1/chat/completions box=(264, 264, 110, 44) centre err=1.2px"
+    },
+    {
+      "name": "API openai: absent object -> found=false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "API gemini: request/auth/parse -> box around target",
+      "ok": true,
+      "detail": "path=/v1beta/models/fake-vlm:generateContent box=(264, 264, 110, 44) centre err=1.2px"
+    },
+    {
+      "name": "API gemini: absent object -> found=false",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "async submit returns immediately; connection error is contained (found=false, no crash)",
+      "ok": true,
+      "detail": "submit 0.10 ms, result raw='error: <urlopen error [Errno 61] Connection refuse'"
+    },
+    {
+      "name": "parse_box_response: prose-wrapped JSON, 0-1000 [ymin,xmin,ymax,xmax] -> px [x,y,w,h]",
+      "ok": true,
+      "detail": "(True, (128, 48, 128, 96), 0.7)"
+    },
+    {
+      "name": "parse_box_response: garbage -> not found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "annotated.mp4 written and readable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "benchmark 640x480: >= 15 FPS (avg and p95)",
+      "ok": true,
+      "detail": "avg 1.307 ms, p95 2.404 ms, sustained 764.9 FPS, FPS@p95 416.0, statuses {'TRACKING': 469, 'REACQUIRING': 35, 'LOST': 96}"
+    },
+    {
+      "name": "benchmark 1280x720: >= 15 FPS (avg and p95)",
+      "ok": true,
+      "detail": "avg 1.199 ms, p95 1.902 ms, sustained 833.9 FPS, FPS@p95 525.9, statuses {'TRACKING': 469, 'REACQUIRING': 35, 'LOST': 96}"
+    }
+  ]
+}
