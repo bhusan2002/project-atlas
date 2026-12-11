@@ -6,3 +6,5 @@ Save your brief answers to `candidate/notes/level-03-answers.md` and commit them
 2. **Mask Image Processing**: What morphological cleaning and geometric calculations (centroid, orientation angle, area, jitter filtering) do you run on the binary segmentation mask, and how did you verify their accuracy?
 3. **Failure & Re-Acquisition Handling**: How does your pipeline detect drift or object absence (`LOST`) without hallucinating a mask, and how does it re-acquire cleanly when the object returns?
 4. **Live API Readiness**: How should the evaluator plug in their live API key, plain-English prompt, and unseen video or frame stream right now, and what edge case could still challenge your pipeline?
+
+<!-- Answers are given in`candidate/notes/level-03-answers.md` folder  --> 

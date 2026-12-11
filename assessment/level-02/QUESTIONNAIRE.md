@@ -6,3 +6,5 @@ Save your brief answers to `candidate/notes/level-02-answers.md` and commit them
 2. **Contradictions Caught**: Name two outdated or false claims you caught in `assessment/level-02/shift-records/` and how you verified the real truth against the codebase/simulator.
 3. **Optimization Hypothesis & Result**: What bottleneck did you target from your Level 1 baseline, what change did you make, and what were the exact before/after metrics?
 4. **Trade-Offs & Continuity**: What safety/clearance trade-off did your optimization introduce, and how well did a fresh AI chat (or reader) understand the robot state using only your Black Box output?
+
+<!-- Answers are given in`candidate/notes/level-02-answers.md` folder  --> 
