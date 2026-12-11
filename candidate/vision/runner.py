@@ -121,6 +121,7 @@ def run(args) -> dict:
     stats = {"frames": 0, "latency_ms": [], "status": {}}
     wall0 = time.perf_counter()
     first_ts = None
+    last_g = None
     try:
         for frame, ts, src_fps in source:
             if args.realtime and src_fps:            # pace file/dir input like a live camera
@@ -129,6 +130,12 @@ def run(args) -> dict:
                 if lag > 0:
                     time.sleep(lag)
             rec = pipe.process_frame(frame, ts, args.prompt)
+            g = pipe.last_grounding
+            if g is not None and g is not last_g:        # log every grounding answer (key is never in raw)
+                last_g = g
+                box = g.bbox_px if g.found else None
+                print(f"[grounding] found={g.found} conf={g.confidence:.2f} box={box} {g.latency_ms:.0f} ms "
+                      f"desc={g.description!r} reply={g.raw[:160]!r}", file=sys.stderr)
             tracks.write(json.dumps(rec) + "\n")
             stats["frames"] += 1
             stats["latency_ms"].append(rec["latency_ms"])
