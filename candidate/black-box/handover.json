@@ -1,0 +1,45 @@
+{
+  "title": "ATLAS-6R Level 2 Shift Handover",
+  "verifiedFacts": [
+    {
+      "claim": "Barrier height is 0.42 m",
+      "citation": "04_maintenance_change_order.txt / MC-412"
+    },
+    {
+      "claim": "speedScale maximum is 1.0",
+      "citation": "02_experiment_speed_cap.json / REC-02"
+    },
+    {
+      "claim": "Slip fault is recovered by open, inspect/re-read, and retry close",
+      "citation": "06_raw_fault_trace.json / REC-06"
+    },
+    {
+      "claim": "Passed seed joints stabilize IK branch selection",
+      "citation": "03_experiment_ik_flip.md / REC-03"
+    }
+  ],
+  "outdatedOrFalse": [
+    {
+      "claim": "Barrier is 0.28 m",
+      "status": "outdated",
+      "citation": "04_maintenance_change_order.txt"
+    },
+    {
+      "claim": "Safe speed maximum is 0.80",
+      "status": "false",
+      "citation": "02_experiment_speed_cap.json"
+    },
+    {
+      "claim": "Grasp failure proves IK is inaccurate",
+      "status": "false",
+      "citation": "06_raw_fault_trace.json"
+    }
+  ],
+  "nextActions": [
+    "Read live station, object, destination, and obstacle poses.",
+    "Plan swept-collision-safe held-object routes.",
+    "Use seed joints for IK continuity.",
+    "Keep speedScale between 0.05 and 1.0.",
+    "Verify baseline metrics before and after optimization."
+  ]
+}
