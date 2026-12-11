@@ -10,11 +10,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SimulationEngine } from '../../packages/simulation-engine/index.js';
-import { createRobotTools } from '../../packages/robot-tools/index.js';
+import { SimulationEngine } from '../../../packages/simulation-engine/index.js';
+import { createRobotTools } from '../../../packages/robot-tools/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const baselinePath = path.resolve(__dirname, '../../scenarios/public/baseline.json');
+const baselinePath = path.resolve(__dirname, '../../../scenarios/public/baseline.json');
 const baselineScenario = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
 
 const engine = new SimulationEngine(baselineScenario, { seed: 42 });

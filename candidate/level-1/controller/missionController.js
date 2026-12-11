@@ -7,7 +7,7 @@
  *
  * Carry routing: strategies/routePlanner.js (corridor search over / inside / outside obstacles).
  *
- * @param {ReturnType<import('../../packages/robot-tools/index.js').createRobotTools>} tools
+ * @param {ReturnType<import('../../../packages/robot-tools/index.js').createRobotTools>} tools
  * @param {{ scenarioId?: string, seed?: number }} [context]
  */
 import { SPEED, executeJoints, planPoseMoveWithMargins, safeMove, squareGraspYaw, wrapPi } from '../strategies/motion.js';
