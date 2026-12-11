@@ -33,3 +33,4 @@ This handover distills `assessment/level-02/shift-records/` and verifies every c
 
 - Controller: `candidate/controller/missionController.js` + `candidate/strategies/motionPlanner.js` (dynamic IK + swept collision + RRT-Connect fallback + `GRIPPER_SLIP_FAULT` retry + `speedScale = 1.0`).
 - Keep `candidate/experiments/baseline_metrics.json` as the pre-optimization reference and verify all 6 scenarios pass with `npm run validate -- --level 2`.
+

@@ -12,3 +12,4 @@
 
 4. **Trade-Offs & Continuity**:
    Tightening hover/lift clearances and stopping immediately after `openGripper()` at Station B reduces vertical margin around the stations, which we mitigate by keeping full swept `checkCollision` with a `0.002 m` safety margin on every transit segment. A fresh session reading only `candidate/black-box/handover.md` or `exportHandover()` immediately learns the exact robot limits, debunked assumptions, active controller files, and recovery logic without re-reading the 7 raw logs.
+

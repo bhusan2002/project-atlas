@@ -22,3 +22,4 @@ Captured before optimization across all 6 scenarios (`baseline`, `obstacle_barri
 
 ## 4. Trade-Off Accepted
 - Tightening hover/lift clearances (`+0.07–0.09m`) and skipping the post-release retract reduces vertical margin around Station A/B, so every transit segment still runs full swept collision checks (`checkCollision({ fromJoints, toJoints })`) with a `0.002 m` safety margin to guarantee zero collisions.
+
