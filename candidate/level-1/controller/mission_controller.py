@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 # Allow importing the zero-dependency SDK client from sdk/python/
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "sdk" / "python"))
 
 from atlas_client import AtlasClient  # noqa: E402
