@@ -36,6 +36,21 @@ export function jointDistance(a, b) {
 }
 
 /**
+ * Simulated move time (without 0.15s overhead) between two joint states at speedScale=1.0.
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number[]} maxSpeeds
+ */
+export function jointTimeCost(a, b, maxSpeeds) {
+  let maxT = 0;
+  for (let i = 0; i < 6; i++) {
+    const t = Math.abs(a[i] - b[i]) / maxSpeeds[i];
+    if (t > maxT) maxT = t;
+  }
+  return maxT;
+}
+
+/**
  * Linearly interpolate between two 6-DOF joint configurations.
  * @param {number[]} a
  * @param {number[]} b
@@ -81,7 +96,14 @@ export function selectCollisionFreeIK(tools, position, yaw = 0, seedJoints = nul
     return null;
   }
 
-  for (const sol of ik.data.allSolutions) {
+  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxSpeed);
+  const sorted = seedJoints
+    ? [...ik.data.allSolutions].sort(
+        (a, b) => jointTimeCost(seedJoints, a.joints, maxSpeeds) - jointTimeCost(seedJoints, b.joints, maxSpeeds),
+      )
+    : ik.data.allSolutions;
+
+  for (const sol of sorted) {
     if (isStateFree(tools, sol.joints, safetyMargin)) {
       return sol.joints;
     }
@@ -89,7 +111,7 @@ export function selectCollisionFreeIK(tools, position, yaw = 0, seedJoints = nul
 
   // Fallback with zero safety margin for tight pick/place clearances
   if (safetyMargin > 0) {
-    for (const sol of ik.data.allSolutions) {
+    for (const sol of sorted) {
       if (isStateFree(tools, sol.joints, 0)) {
         return sol.joints;
       }
@@ -155,6 +177,9 @@ function tryHeuristicViaPoints(tools, startJoints, goalJoints, env, safetyMargin
     if (q) viaConfigs.push(q);
   }
 
+  const maxSpeeds = tools.getRobotSpec().joints.map((j) => j.maxSpeed);
+  const segmentCost = (a, b) => 0.15 + jointTimeCost(a, b, maxSpeeds);
+
   // 1-hop check: start -> via -> goal
   let best1 = null;
   let best1Cost = Infinity;
@@ -163,7 +188,7 @@ function tryHeuristicViaPoints(tools, startJoints, goalJoints, env, safetyMargin
       isSegmentFree(tools, startJoints, v, safetyMargin) &&
       isSegmentFree(tools, v, goalJoints, safetyMargin)
     ) {
-      const cost = jointDistance(startJoints, v) + jointDistance(v, goalJoints);
+      const cost = segmentCost(startJoints, v) + segmentCost(v, goalJoints);
       if (cost < best1Cost) {
         best1Cost = cost;
         best1 = [startJoints, v, goalJoints];
@@ -181,7 +206,7 @@ function tryHeuristicViaPoints(tools, startJoints, goalJoints, env, safetyMargin
   for (const v1 of fromStart) {
     for (const v2 of toGoal) {
       if (isSegmentFree(tools, v1, v2, safetyMargin)) {
-        const cost = jointDistance(startJoints, v1) + jointDistance(v1, v2) + jointDistance(v2, goalJoints);
+        const cost = segmentCost(startJoints, v1) + segmentCost(v1, v2) + segmentCost(v2, goalJoints);
         if (cost < best2Cost) {
           best2Cost = cost;
           best2 = [startJoints, v1, v2, goalJoints];

@@ -88,7 +88,7 @@ export async function runMission(tools, context = {}) {
   const objHeight = objPose.size?.[2] ?? 0.08;
 
   // 1. Move to pre-grasp hover above EM-01
-  const preGraspPos = [objPose.position[0], objPose.position[1], objPose.position[2] + 0.14];
+  const preGraspPos = [objPose.position[0], objPose.position[1], objPose.position[2] + 0.09];
   const preGraspJoints = selectCollisionFreeIK(
     tools,
     preGraspPos,
@@ -100,13 +100,13 @@ export async function runMission(tools, context = {}) {
     throw new Error('Unable to find collision-free IK for pre-grasp hover.');
   }
   executeJointPath(tools, tools.getJointPositions().data, preGraspJoints, env, {
-    speedScale: 0.85,
+    speedScale: 1.0,
     safetyMargin: 0.002,
   });
 
   // 2. Descend to grasp pose
   const graspPos = [objPose.position[0], objPose.position[1], objPose.position[2]];
-  moveLinearOrPlan(tools, graspPos, graspYaw, env, 0.6, 0);
+  moveLinearOrPlan(tools, graspPos, graspYaw, env, 1.0, 0);
 
   // 3. Close gripper with GRIPPER_SLIP_FAULT recovery
   const maxGraspAttempts = 5;
@@ -124,21 +124,21 @@ export async function runMission(tools, context = {}) {
     tools.openGripper();
     objPose = readObjectPose(tools, targetId, 5);
     const retryPos = [objPose.position[0], objPose.position[1], objPose.position[2]];
-    moveLinearOrPlan(tools, retryPos, objPose.yaw ?? graspYaw, env, 0.5, 0);
+    moveLinearOrPlan(tools, retryPos, objPose.yaw ?? graspYaw, env, 1.0, 0);
   }
 
   if (!grasped) {
     throw new Error(`Failed to grasp "${targetId}" after ${maxGraspAttempts} attempts.`);
   }
 
-  // 4. Lift straight up to safe clearance
-  const liftPos = [objPose.position[0], objPose.position[1], Math.max(objPose.position[2] + 0.16, 0.24)];
-  moveLinearOrPlan(tools, liftPos, graspYaw, env, 0.7, 0.002);
+  // 4. Lift to safe clearance above source station
+  const liftPos = [objPose.position[0], objPose.position[1], objPose.position[2] + 0.07];
+  moveLinearOrPlan(tools, liftPos, graspYaw, env, 1.0, 0.002);
 
   // 5. Transit collision-free to pre-place hover above Processing Station B
   const surfaceZ = dest.surfaceZ ?? 0.04;
   const placeZ = surfaceZ + objHeight / 2 + 0.001; // ~41 mm above surface (<= 45 mm safe drop limit)
-  const prePlacePos = [dest.position[0], dest.position[1], Math.max(placeZ + 0.16, 0.24)];
+  const prePlacePos = [dest.position[0], dest.position[1], placeZ + 0.08];
 
   const prePlaceJoints = selectCollisionFreeIK(
     tools,
@@ -151,21 +151,18 @@ export async function runMission(tools, context = {}) {
     throw new Error('Unable to find collision-free IK for pre-place hover.');
   }
   executeJointPath(tools, tools.getJointPositions().data, prePlaceJoints, env, {
-    speedScale: 0.85,
+    speedScale: 1.0,
     safetyMargin: 0.002,
   });
 
   // 6. Descend to safe release height and open gripper
   const placePos = [dest.position[0], dest.position[1], placeZ];
-  moveLinearOrPlan(tools, placePos, placeYaw, env, 0.6, 0);
+  moveLinearOrPlan(tools, placePos, placeYaw, env, 1.0, 0);
 
   const releaseRes = tools.openGripper();
   if (!releaseRes.ok) {
     throw new Error(`openGripper failed: ${releaseRes.code} — ${releaseRes.message}`);
   }
-
-  // 7. Retract cleanly above Station B
-  moveLinearOrPlan(tools, prePlacePos, placeYaw, env, 0.7, 0.002);
 
   const missionStatus = tools.getMissionStatus().data;
   return {
