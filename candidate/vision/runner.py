@@ -94,6 +94,9 @@ def _iter_live_frames(source: str, max_frames: int = 0) -> Iterator[tuple[np.nda
 
     cap_source: int | str = int(source) if source.isdigit() else source
     cap = cv2.VideoCapture(cap_source)
+    if (not cap.isOpened()) and isinstance(cap_source, int) and sys.platform.startswith("win"):
+        cap.release()
+        cap = cv2.VideoCapture(cap_source, cv2.CAP_DSHOW)
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open live source: {source}")
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
