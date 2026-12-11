@@ -373,12 +373,14 @@ class VisionGrounder:
 class AsyncVisionGrounder:
     """Non-blocking background wrapper around VisionGrounder."""
 
-    def __init__(self, grounder: Optional[VisionGrounder] = None, min_interval_s: float = 0.8) -> None:
+    def __init__(self, grounder: Optional[VisionGrounder] = None, min_interval_s: float = 4.5) -> None:
         self.grounder = grounder or VisionGrounder()
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vision-grounder")
         self._pending: Optional[Future[GroundingResult]] = None
         self._min_interval_s = 0.0 if self.grounder.provider == "mock" else min_interval_s
         self._last_submit_t: float = 0.0
+        self._backoff_until_t: float = 0.0
+        self._consecutive_rate_errors: int = 0
 
     @property
     def in_flight(self) -> bool:
@@ -389,7 +391,7 @@ class AsyncVisionGrounder:
         if self.in_flight:
             return False
         now = time.perf_counter()
-        if self._min_interval_s > 0 and (now - self._last_submit_t) < self._min_interval_s:
+        if self._min_interval_s > 0 and (now < self._backoff_until_t or (now - self._last_submit_t) < self._min_interval_s):
             return False
         self._last_submit_t = now
         frame_copy = frame.copy()
@@ -405,7 +407,15 @@ class AsyncVisionGrounder:
         fut = self._pending
         self._pending = None
         try:
-            return fut.result()
+            res = fut.result()
+            if res.notes.startswith(("grounder-http-429", "grounder-http-503")):
+                self._consecutive_rate_errors += 1
+                wait_s = min(30.0, 5.0 * (2 ** (self._consecutive_rate_errors - 1)))
+                self._backoff_until_t = time.perf_counter() + wait_s
+            else:
+                self._consecutive_rate_errors = 0
+                self._backoff_until_t = 0.0
+            return res
         except Exception as exc:  # pragma: no cover
             return GroundingResult(
                 found=False,
