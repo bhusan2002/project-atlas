@@ -1,0 +1,16 @@
+{"action": "safety_inputs", "ok": true, "payload": {"estop_ok": true, "fence_closed": true}, "phase": "FEEDBACK", "seq": 1, "source": "CELL", "time_ms": 0}
+{"action": "track_ready", "ok": true, "payload": {"encoder_mm": 0.0, "sto_ok": true}, "phase": "FEEDBACK", "seq": 2, "source": "PLC", "time_ms": 0}
+{"action": "remote_checks", "ok": true, "payload": {"adapter": "uop", "requirements": ["TP disabled", "SI[2] REMOTE", "UI[8] ENBL", "UO[1] CMDENBL"]}, "phase": "COMMAND", "seq": 3, "source": "ROBOT", "time_ms": 0}
+{"action": "remote_ready", "ok": true, "payload": {"uo": {"CMDENBL": 1, "FAULT": 0, "SYSRDY": 1}}, "phase": "FEEDBACK", "seq": 4, "source": "ROBOT", "time_ms": 80}
+{"action": "machine_ready", "ok": true, "payload": {"status_bit": 145, "value": 1}, "phase": "FEEDBACK", "seq": 5, "source": "WELDER", "time_ms": 80}
+{"action": "initialized", "ok": true, "payload": {"state": "READY"}, "phase": "FEEDBACK", "seq": 6, "source": "CELL", "time_ms": 80}
+{"action": "move_track", "ok": true, "payload": {"ownership": "PLC motion controller", "target_mm": 0.0}, "phase": "COMMAND", "seq": 7, "source": "PLC", "time_ms": 80}
+{"action": "in_position", "ok": true, "payload": {"encoder_mm": 0.0, "tolerance_mm": 1.0}, "phase": "FEEDBACK", "seq": 8, "source": "PLC", "time_ms": 980}
+{"action": "movej", "ok": true, "payload": {"translation": {"handshake": ["PNSTROBE", "SNACK", "PROD_START", "PROGRUN"], "method": "UOP/PNS", "select": "PNS0101", "write": {"PR[1]": {"frame": "USER1", "p_deg": 0, "r_deg": 0, "w_deg": 180, "x_mm": 500, "y_mm": 100, "z_mm": 250}, "R[1]": 35}}}, "phase": "COMMAND", "seq": 9, "source": "ROBOT", "time_ms": 980}
+{"action": "movej", "ok": true, "payload": {"complete": true, "pose": {"frame": "USER1", "p_deg": 0, "r_deg": 0, "w_deg": 180, "x_mm": 500, "y_mm": 100, "z_mm": 250}}, "phase": "FEEDBACK", "seq": 10, "source": "ROBOT", "time_ms": 1430}
+{"action": "configure_recipe", "ok": true, "payload": {"anybus_input_hex": "000000f4016c07000000700002000100", "mapping": "10010208 pages 1-3", "recipe": {"current_a": 190.0, "gas_flow_min_lpm": 8.0, "process": "PULSE", "program": 112, "voltage_trim_v": 0.0, "wire_feeder": 1}}, "phase": "COMMAND", "seq": 11, "source": "WELDER", "time_ms": 1430}
+{"action": "recipe_echo", "ok": true, "payload": {"machine_ready": true, "process": "PULSE", "program": 112}, "phase": "FEEDBACK", "seq": 12, "source": "WELDER", "time_ms": 1490}
+{"action": "arc_start", "ok": false, "payload": {"error": "E01-04 gas pressure too low", "gas_fault": true}, "phase": "FEEDBACK", "seq": 13, "source": "WELDER", "time_ms": 1490}
+{"action": "UI[2]_HOLD", "ok": true, "payload": {"reason": "welder gas fault E01-04"}, "phase": "COMMAND", "seq": 14, "source": "ROBOT", "time_ms": 1490}
+{"action": "quick_stop_bit_1", "ok": false, "payload": {"anybus_input_hex": "050000f4016c07000000700002000100", "reason": "welder gas fault E01-04"}, "phase": "COMMAND", "seq": 15, "source": "WELDER", "time_ms": 1490}
+{"action": "fault_latched", "ok": false, "payload": {"error": "welder gas fault E01-04", "manual_reset_required": true}, "phase": "FEEDBACK", "seq": 16, "source": "CELL", "time_ms": 1490}
